@@ -272,3 +272,20 @@ export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   saturday:  { open: "10:00", close: "23:00", closed: false },
   sunday:    { open: "10:00", close: "21:00", closed: false },
 };
+
+// ---------------------------------------------------------------------------
+// Musicians
+// ---------------------------------------------------------------------------
+
+export const MUSIC_GENRES = [
+  "Rock", "Pop", "Indie", "Alternative", "Jazz", "Blues", "R&B / Soul", "Hip-Hop", "Country",
+  "Folk / Acoustic", "Reggae", "Latin", "Electronic / DJ", "Funk", "Classical", "Metal",
+  "Punk", "Gospel", "World", "Covers", "Hawaiian", "Other",
+] as const;
+
+export const GROUP_SIZES = ["Solo", "Duo", "Trio", "Band (4+)", "DJ"] as const;
+
+/** Upload limits for music samples. */
+export const MAX_SAMPLES_PER_ARTIST = 5;
+export const MAX_SAMPLE_BYTES = 10 * 1024 * 1024; // 10 MB ≈ a few minutes of MP3
+export const SAMPLE_CONTENT_TYPES = ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/mp4", "audio/x-m4a", "audio/aac"];

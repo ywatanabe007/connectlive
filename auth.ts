@@ -37,16 +37,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.id) {
         const dbUser = await db.user.findUnique({
           where: { id: token.id as string },
-          select: { role: true },
+          select: { role: true, isAdmin: true, suspended: true },
         });
-        if (dbUser) token.role = dbUser.role;
+        if (dbUser) {
+          token.role = dbUser.role;
+          token.isAdmin = dbUser.isAdmin || dbUser.role === "ADMIN";
+          token.suspended = dbUser.suspended;
+        }
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
-        (session.user as { role?: string }).role = token.role as string;
+        const u = session.user as { role?: string; isAdmin?: boolean; suspended?: boolean };
+        u.role = token.role as string;
+        u.isAdmin = Boolean(token.isAdmin);
+        u.suspended = Boolean(token.suspended);
       }
       return session;
     },

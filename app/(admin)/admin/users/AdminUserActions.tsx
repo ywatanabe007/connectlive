@@ -3,10 +3,51 @@
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 
-const ROLES = ["USER", "VENUE_OWNER", "ADMIN"];
+const ROLES = ["USER", "VENUE_OWNER", "MUSICIAN", "ADMIN"];
 
-export function AdminUserActions({ userId, currentRole }: { userId: string; currentRole: string }) {
+export function AdminUserActions({
+  userId,
+  currentRole,
+  currentIsAdmin,
+  strikes,
+  suspended,
+}: {
+  userId: string;
+  currentRole: string;
+  currentIsAdmin: boolean;
+  strikes: number;
+  suspended: boolean;
+}) {
   const [role, setRole] = useState(currentRole);
+  const [adminFlag, setAdminFlag] = useState(currentIsAdmin);
+  const [strikeCount, setStrikeCount] = useState(strikes);
+  const [isSuspended, setIsSuspended] = useState(suspended);
+
+  async function patch(body: Record<string, unknown>) {
+    setSaving(true);
+    setMsg("");
+    const res = await fetch(`/api/admin/users/${userId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    setMsg(res.ok ? "Saved" : "Failed");
+    setSaving(false);
+    setTimeout(() => setMsg(""), 2000);
+    return res.ok;
+  }
+
+  async function toggleAdmin() {
+    if (await patch({ isAdmin: !adminFlag })) setAdminFlag(!adminFlag);
+  }
+
+  async function resetStrikes() {
+    if (!confirm("Clear this account's cancellation strikes and lift any suspension?")) return;
+    if (await patch({ resetStrikes: true })) {
+      setStrikeCount(0);
+      setIsSuspended(false);
+    }
+  }
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -64,6 +105,20 @@ export function AdminUserActions({ userId, currentRole }: { userId: string; curr
           <option key={r} value={r}>{r}</option>
         ))}
       </select>
+      <label className="flex items-center gap-1 text-xs cursor-pointer" style={{ color: "var(--muted)" }} title="Admin access is separate from the account type">
+        <input type="checkbox" checked={adminFlag || role === "ADMIN"} disabled={saving || role === "ADMIN"} onChange={toggleAdmin} className="accent-purple-600" />
+        Admin
+      </label>
+      {(strikeCount > 0 || isSuspended) && (
+        <button
+          onClick={resetStrikes}
+          disabled={saving}
+          title="Clear cancellation strikes"
+          className={`text-xs px-2 py-1 rounded-lg border ${isSuspended ? "border-red-200 text-red-600" : "border-amber-200 text-amber-700"}`}
+        >
+          {isSuspended ? "Suspended · reset" : `${strikeCount} strike · reset`}
+        </button>
+      )}
       <button
         onClick={deleteUser}
         disabled={deleting}

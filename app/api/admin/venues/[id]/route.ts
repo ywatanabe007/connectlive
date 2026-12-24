@@ -58,6 +58,8 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   const venue = await db.venue.findUnique({ where: { id } });
   if (!venue) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  await db.booking.deleteMany({ where: { venueId: id } });
+  await db.gig.updateMany({ where: { venueId: id }, data: { venueId: null } });
   await db.venue.delete({ where: { id } });
 
   // The owner no longer has a venue — drop them back to USER so they go through

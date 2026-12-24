@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Check, X, MessageSquare, Ban } from "lucide-react";
+import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime } from "@/components/ui";
+
+type Booking = {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string | null;
+  setLength: string | null;
+  offeredFee: number | null;
+  message: string | null;
+  status: "PENDING" | "COUNTERED" | "CONFIRMED" | "DECLINED" | "CANCELLED";
+  counterFee: number | null;
+  counterStartTime: string | null;
+  counterNote: string | null;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+  venue: { id: string; name: string; city: string; state: string; address: string };
+  artist: { id: string; name: string; city: string | null; genres: string[] };
+};
+
+const STATUS: Record<Booking["status"], { label: string; cls: string }> = {
+  PENDING: { label: "Waiting on musician", cls: "bg-amber-50 text-amber-700" },
+  COUNTERED: { label: "Counter offer", cls: "bg-purple-50 text-purple-700" },
+  CONFIRMED: { label: "Confirmed", cls: "bg-emerald-50 text-emerald-700" },
+  DECLINED: { label: "Declined", cls: "bg-gray-100 text-gray-600" },
+  CANCELLED: { label: "Cancelled", cls: "bg-red-50 text-red-600" },
+};
+
+/** One bookings page for both sides; the API says which side the viewer is on. */
+export default function BookingsList() {
+  const [data, setData] = useState<{ side: "VENUE" | "ARTIST"; bookings: Booking[] } | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [counterFor, setCounterFor] = useState<string | null>(null);
+  const [counter, setCounter] = useState({ fee: "", startTime: "", note: "" });
+  const [cancelFor, setCancelFor] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+
+  async function load() {
+    const res = await fetch("/api/bookings");
+    const d = await res.json();
+    setData(Array.isArray(d) ? { side: "VENUE", bookings: [] } : d);
+  }
+  useEffect(() => { load(); }, []);
+
+  async function act(id: string, body: Record<string, unknown>) {
+    setBusy(id);
+    setError("");
+    setNotice("");
+    const res = await fetch(`/api/bookings/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await res.json();
+    if (!res.ok) setError(d.error || "Something went wrong.");
+    else {
+      if (body.action === "cancel") {
+        setNotice(d.suspended
+          ? "Booking cancelled. This was your second cancellation, so your account has been suspended."
+          : "Booking cancelled. This is your one warning: another cancellation will remove your account from the platform.");
+      }
+      setCounterFor(null);
+      setCancelFor(null);
+      setReason("");
+      setCounter({ fee: "", startTime: "", note: "" });
+      await load();
+    }
+    setBusy(null);
+  }
+
+  if (!data) return <Spinner />;
+  const { side, bookings } = data;
+  const isVenue = side === "VENUE";
+  const today = new Date().toISOString().slice(0, 10);
+  const open = bookings.filter((b) => (b.status === "PENDING" || b.status === "COUNTERED") && b.date.slice(0, 10) >= today);
+  const confirmed = bookings.filter((b) => b.status === "CONFIRMED" && b.date.slice(0, 10) >= today);
+  const past = bookings.filter((b) => !open.includes(b) && !confirmed.includes(b)).reverse();
+
+  function row(b: Booking) {
+    const other = isVenue ? b.artist.name : b.venue.name;
+    const where = isVenue ? [b.artist.city, b.artist.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ") : `${b.venue.address}, ${b.venue.city}`;
+    const s = STATUS[b.status];
+    const label = b.status === "PENDING" && !isVenue ? "New request" : b.status === "COUNTERED" && !isVenue ? "Waiting on venue" : s.label;
+    return (
+      <Card key={b.id}>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <p className="font-semibold" style={{ color: "var(--fg)" }}>{other}</p>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>{where}</p>
+            <p className="text-sm mt-2" style={{ color: "var(--fg)" }}>
+              {fmtDate(b.date)} · {fmtTime(b.startTime)}{b.endTime ? `–${fmtTime(b.endTime)}` : ""}
+              {b.setLength ? ` · ${b.setLength}` : ""}
+              {b.offeredFee != null ? ` · $${b.offeredFee}` : ""}
+            </p>
+            {b.message && <p className="text-sm mt-1 italic" style={{ color: "var(--muted)" }}>“{b.message}”</p>}
+            {b.status === "COUNTERED" && (
+              <p className="text-sm mt-2 px-3 py-2 rounded-lg bg-purple-50 text-purple-800">
+                Counter offer: {[b.counterFee != null ? `$${b.counterFee}` : null, b.counterStartTime ? `start ${fmtTime(b.counterStartTime)}` : null].filter(Boolean).join(", ")}
+                {b.counterNote ? ` — “${b.counterNote}”` : ""}
+              </p>
+            )}
+            {b.status === "CANCELLED" && b.cancelReason && (
+              <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                Cancelled by {b.cancelledBy === "VENUE" ? "the venue" : "the musician"}: “{b.cancelReason}”
+              </p>
+            )}
+          </div>
+          <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${s.cls}`}>{label}</span>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mt-4">
+          {!isVenue && b.status === "PENDING" && (
+            <>
+              <button disabled={busy === b.id} onClick={() => act(b.id, { action: "accept" })} className={primaryBtn}><Check className="w-4 h-4" /> Accept</button>
+              <button disabled={busy === b.id} onClick={() => setCounterFor(counterFor === b.id ? null : b.id)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><MessageSquare className="w-4 h-4" /> Suggest different terms</button>
+              <button disabled={busy === b.id} onClick={() => act(b.id, { action: "decline" })} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
+            </>
+          )}
+          {isVenue && b.status === "COUNTERED" && (
+            <>
+              <button disabled={busy === b.id} onClick={() => act(b.id, { action: "accept_counter" })} className={primaryBtn}><Check className="w-4 h-4" /> Accept new terms</button>
+              <button disabled={busy === b.id} onClick={() => act(b.id, { action: "decline_counter" })} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
+            </>
+          )}
+          {isVenue && b.status === "PENDING" && (
+            <button disabled={busy === b.id} onClick={() => act(b.id, { action: "withdraw" })} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>Withdraw request</button>
+          )}
+          {b.status === "CONFIRMED" && b.date.slice(0, 10) >= today && (
+            <button disabled={busy === b.id} onClick={() => setCancelFor(cancelFor === b.id ? null : b.id)} className={`${secondaryBtn} border-red-200 text-red-600 hover:bg-red-50`}><Ban className="w-4 h-4" /> Cancel booking</button>
+          )}
+        </div>
+
+        {counterFor === b.id && (
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div><Label>Your fee ($)</Label><input type="number" min={0} value={counter.fee} onChange={(e) => setCounter({ ...counter, fee: e.target.value })} className={inputCls} style={inputStyle} /></div>
+            <div><Label>Start time</Label><input type="time" value={counter.startTime} onChange={(e) => setCounter({ ...counter, startTime: e.target.value })} className={inputCls} style={inputStyle} /></div>
+            <div className="col-span-2"><Label>Note</Label><input value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} placeholder="Happy to play, my rate for a 2-hour set is…" className={inputCls} style={inputStyle} /></div>
+            <div className="col-span-2"><button disabled={busy === b.id} onClick={() => act(b.id, { action: "counter", ...counter })} className={primaryBtn}>Send counter offer</button></div>
+          </div>
+        )}
+
+        {cancelFor === b.id && (
+          <div className="mt-4 p-4 rounded-xl border border-red-200 bg-red-50">
+            <p className="text-sm text-red-800 mb-3">
+              Cancelling a confirmed booking counts against your account. The first time is a warning; a second cancellation removes you from the platform.
+            </p>
+            <Label>Reason (shared with the {isVenue ? "musician" : "venue"})</Label>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} style={inputStyle} />
+            <button disabled={busy === b.id || !reason.trim()} onClick={() => act(b.id, { action: "cancel", reason })} className="mt-3 inline-flex items-center gap-2 py-2 px-4 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50">
+              Cancel this booking
+            </button>
+          </div>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <div className="p-8 max-w-3xl mx-auto">
+      <PageHeader
+        title="Bookings"
+        subtitle={isVenue ? "Requests you've sent to musicians and your confirmed shows. Fees are paid directly to the musician." : "Requests from venues and your confirmed shows. Venues pay you directly as agreed."}
+        action={isVenue ? <Link href="/musicians" className={primaryBtn}>Find musicians</Link> : undefined}
+      />
+      {error && <Alert kind="error">{error}</Alert>}
+      {notice && <Alert kind="info">{notice}</Alert>}
+
+      <h2 className="text-sm font-semibold mb-3" style={{ color: "var(--muted)" }}>Open requests ({open.length})</h2>
+      {open.length === 0 ? <Card><p className="text-sm" style={{ color: "var(--muted)" }}>{isVenue ? "No open requests. Find a musician to send one." : "No new requests right now."}</p></Card> : open.map(row)}
+
+      <h2 className="text-sm font-semibold mb-3 mt-8" style={{ color: "var(--muted)" }}>Confirmed shows ({confirmed.length})</h2>
+      {confirmed.length === 0 ? <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No upcoming confirmed shows.</p></Card> : confirmed.map(row)}
+
+      {past.length > 0 && (
+        <>
+          <h2 className="text-sm font-semibold mb-3 mt-8" style={{ color: "var(--muted)" }}>Past and closed</h2>
+          {past.map(row)}
+        </>
+      )}
+    </div>
+  );
+}

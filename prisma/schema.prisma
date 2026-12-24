@@ -11,7 +11,16 @@ generator client {
 enum Role {
   USER
   VENUE_OWNER
+  MUSICIAN
   ADMIN
+}
+
+enum BookingStatus {
+  PENDING    // venue sent a request, waiting on the musician
+  COUNTERED  // musician proposed different terms, waiting on the venue
+  CONFIRMED
+  DECLINED
+  CANCELLED
 }
 
 enum IncentiveStatus {
@@ -28,13 +37,20 @@ enum EventStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String?
-  role         Role     @default(USER)
-  venue        Venue?
-  createdAt    DateTime @default(now())
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  passwordHash        String
+  name                String?
+  role                Role      @default(USER)
+  // Admin access is a separate flag so an admin can also own a venue or artist profile.
+  isAdmin             Boolean   @default(false)
+  tosAcceptedAt       DateTime?
+  // Cancelling a confirmed booking adds a strike: 1 = warning, 2 = suspended.
+  cancellationStrikes Int       @default(0)
+  suspended           Boolean   @default(false)
+  venue               Venue?
+  artist              Artist?
+  createdAt           DateTime  @default(now())
 }
 
 model Venue {
@@ -61,6 +77,8 @@ model Venue {
   active             Boolean     @default(true)
   incentives         Incentive[]
   events             Event[]
+  bookings           Booking[]
+  gigs               Gig[]
   createdAt          DateTime    @default(now())
 }
 
@@ -116,4 +134,102 @@ model Redemption {
   incentive   Incentive @relation(fields: [incentiveId], references: [id])
   userId      String
   redeemedAt  DateTime  @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Musicians
+// ---------------------------------------------------------------------------
+
+model Artist {
+  id                String         @id @default(cuid())
+  ownerId           String         @unique
+  owner             User           @relation(fields: [ownerId], references: [id])
+  name              String
+  bio               String?
+  genres            String[]
+  city              String?
+  state             String?
+  travelRadiusMiles Int?
+  groupSize         String?        // Solo | Duo | Trio | Band | DJ
+  setLengths        String?        // e.g. "45 min, 90 min, 2 x 60 min"
+  feeMin            Int?           // typical fee range, USD
+  feeMax            Int?
+  imageUrl          String?
+  spotifyUrl        String?
+  appleMusicUrl     String?
+  instagramUrl      String?
+  youtubeUrl        String?
+  websiteUrl        String?
+  // Claimed from a scraped listing in the app database? Admin approves claims.
+  sourceArtistId    String?
+  claimStatus       String         @default("NONE") // NONE | PENDING | APPROVED | REJECTED
+  active            Boolean        @default(true)
+  samples           MusicSample[]
+  gigs              Gig[]
+  availability      Availability[]
+  bookings          Booking[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model MusicSample {
+  id        String   @id @default(cuid())
+  artistId  String
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  title     String
+  genre     String?
+  url       String   // Vercel Blob URL
+  createdAt DateTime @default(now())
+}
+
+model Gig {
+  id        String   @id @default(cuid())
+  artistId  String
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  date      DateTime
+  startTime String
+  endTime   String?
+  venueName String
+  venueId   String?  // set when the venue is a partner (always set for portal bookings)
+  venue     Venue?   @relation(fields: [venueId], references: [id])
+  city      String?
+  ticketUrl String?
+  bookingId String?  @unique
+  status    String   @default("UPCOMING") // UPCOMING | CANCELLED
+  createdAt DateTime @default(now())
+}
+
+model Availability {
+  id       String   @id @default(cuid())
+  artistId String
+  artist   Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  date     DateTime @db.Date
+  status   String   // OPEN | BLOCKED
+
+  @@unique([artistId, date])
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  venueId      String
+  venue        Venue         @relation(fields: [venueId], references: [id])
+  artistId     String
+  artist       Artist        @relation(fields: [artistId], references: [id])
+  date         DateTime
+  startTime    String
+  endTime      String?
+  setLength    String?
+  offeredFee   Int?          // USD, agreed in the portal, paid directly by the venue
+  message      String?
+  status       BookingStatus @default(PENDING)
+  // Latest counter offer from the musician
+  counterFee       Int?
+  counterStartTime String?
+  counterNote      String?
+  cancelledBy  String?       // VENUE | ARTIST
+  cancelReason String?
+  eventId      String?       // venue Event created on confirmation
+  history      Json?         // [{ at, by, action, note }]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 }

@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Search, CheckCircle2, X } from "lucide-react";
+import { Search, CheckCircle2, X, Building2, Music } from "lucide-react";
 import PasswordInput from "@/components/PasswordInput";
 
 type ClaimableVenue = {
@@ -25,9 +25,41 @@ type ClaimableVenue = {
   lng: number | null;
 };
 
+type ClaimableArtist = { sourceArtistId: string; name: string; city: string | null; genre: string | null };
+
 function SignupForm() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [partnerType, setPartnerType] = useState<"VENUE" | "MUSICIAN">("VENUE");
+  const isMusician = partnerType === "MUSICIAN";
+
+  // Musician-only state
+  const [artistName, setArtistName] = useState("");
+  const [tosAccepted, setTosAccepted] = useState(false);
+  const [artistResults, setArtistResults] = useState<ClaimableArtist[] | null>(null);
+  const [selectedArtist, setSelectedArtist] = useState<ClaimableArtist | null>(null);
+  const [artistSearching, setArtistSearching] = useState(false);
+  const [artistSearchMsg, setArtistSearchMsg] = useState("");
+
+  async function handleArtistSearch() {
+    if (artistName.trim().length < 2) {
+      setArtistSearchMsg("Enter your artist or band name first.");
+      return;
+    }
+    setArtistSearching(true);
+    setArtistSearchMsg("");
+    setArtistResults(null);
+    try {
+      const res = await fetch(`/api/artists/claim-search?name=${encodeURIComponent(artistName.trim())}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setArtistResults(data);
+      if (data.length === 0) setArtistSearchMsg("No listing found. We'll create a new profile for you.");
+    } catch {
+      setArtistSearchMsg("Search isn't available right now. We'll create a new profile for you.");
+    }
+    setArtistSearching(false);
+  }
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -75,12 +107,26 @@ function SignupForm() {
       setLoading(false);
       return;
     }
+    if (isMusician && !artistName.trim()) {
+      setError("Please enter your artist or band name.");
+      setLoading(false);
+      return;
+    }
+    if (isMusician && !tosAccepted) {
+      setError("Please accept the Terms of Service and confirm you own the music you upload.");
+      setLoading(false);
+      return;
+    }
 
     // 1. Create account (and claim venue server-side if one was selected)
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, mysqlId: selectedVenue?.mysqlId ?? null }),
+      body: JSON.stringify(
+        isMusician
+          ? { ...form, partnerType, artistName, tosAccepted, sourceArtistId: selectedArtist?.sourceArtistId ?? null }
+          : { ...form, partnerType, mysqlId: selectedVenue?.mysqlId ?? null }
+      ),
     });
 
     const data = await res.json();
@@ -101,6 +147,11 @@ function SignupForm() {
     if (result?.error) {
       setError("Account created! Please sign in.");
       router.push("/login");
+      return;
+    }
+
+    if (isMusician) {
+      window.location.href = "/artist";
       return;
     }
 
@@ -125,7 +176,7 @@ function SignupForm() {
           </div>
           <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Create your account</h1>
           <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
-            Start attracting guests to your venue today
+            {isMusician ? "Get discovered and booked by local venues" : "Start attracting guests to your venue today"}
           </p>
         </div>
 
@@ -140,6 +191,38 @@ function SignupForm() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Partner type */}
+            <div>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--fg)" }}>
+                What kind of partner are you?
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  { value: "VENUE", label: "Venue", sub: "Restaurant, bar, music venue…", Icon: Building2 },
+                  { value: "MUSICIAN", label: "Musician", sub: "Solo artist, band or DJ", Icon: Music },
+                ] as const).map(({ value, label, sub, Icon }) => {
+                  const active = partnerType === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setPartnerType(value)}
+                      aria-pressed={active}
+                      className={`text-left p-3 rounded-xl border transition-all ${active ? "border-purple-500 ring-2 ring-purple-500/30" : "hover:border-purple-300"}`}
+                      style={{ background: "var(--bg)", borderColor: active ? undefined : "var(--border)" }}
+                    >
+                      <Icon className={`w-4 h-4 mb-1 ${active ? "text-purple-600" : ""}`} style={active ? undefined : { color: "var(--muted)" }} />
+                      <p className="text-sm font-semibold" style={{ color: "var(--fg)" }}>{label}</p>
+                      <p className="text-xs" style={{ color: "var(--muted)" }}>{sub}</p>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs mt-1.5" style={{ color: "var(--muted)" }}>
+                Each account is one type. You can&apos;t switch later.
+              </p>
+            </div>
+
             <div>
               <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--fg)" }}>Full name</label>
               <input
@@ -162,7 +245,7 @@ function SignupForm() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 required
                 autoComplete="email"
-                placeholder="you@venue.com"
+                placeholder={isMusician ? "you@email.com" : "you@venue.com"}
                 className={inputCls}
                 style={inputStyle}
               />
@@ -182,7 +265,90 @@ function SignupForm() {
               />
             </div>
 
+            {/* Musician: artist name, claim and terms */}
+            {isMusician && (
+              <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5" style={{ color: "var(--fg)" }}>Artist or band name</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={artistName}
+                      onChange={(e) => { setArtistName(e.target.value); setSelectedArtist(null); }}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleArtistSearch())}
+                      placeholder="The Midnight Owls"
+                      className="flex-1 px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                      style={inputStyle}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleArtistSearch}
+                      disabled={artistSearching}
+                      title="Find my listing on ConnectLive"
+                      className="px-3 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 transition-colors disabled:opacity-50 flex-shrink-0"
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                    Already listed in the ConnectLive app? Search to claim your listing.
+                  </p>
+                </div>
+
+                {selectedArtist && (
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-emerald-300 bg-emerald-50">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-emerald-800 truncate">Claiming {selectedArtist.name}</p>
+                        <p className="text-xs text-emerald-600">We&apos;ll review your claim before your profile goes live.</p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setSelectedArtist(null)} className="text-emerald-600 hover:text-emerald-800 flex-shrink-0">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                {artistSearchMsg && <p className="text-xs" style={{ color: "var(--muted)" }}>{artistSearchMsg}</p>}
+
+                {!selectedArtist && artistResults && artistResults.length > 0 && (
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {artistResults.map((a) => (
+                      <div key={a.sourceArtistId} className="flex items-center justify-between gap-3 p-3 rounded-lg border" style={{ borderColor: "var(--border)" }}>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate" style={{ color: "var(--fg)" }}>{a.name}</p>
+                          <p className="text-xs truncate" style={{ color: "var(--muted)" }}>{[a.genre, a.city].filter(Boolean).join(" · ")}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedArtist(a); setArtistName(a.name); setArtistResults(null); }}
+                          className="flex-shrink-0 px-3 py-1 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 transition-colors"
+                        >
+                          This is me
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: "var(--fg)" }}>
+                  <input
+                    type="checkbox"
+                    checked={tosAccepted}
+                    onChange={(e) => setTosAccepted(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-purple-600"
+                  />
+                  <span>
+                    I agree to the ConnectLive Terms of Service and confirm that I own, or have the rights to,
+                    all music I upload.
+                  </span>
+                </label>
+              </div>
+            )}
+
             {/* Venue search section */}
+            {!isMusician && (
             <div
               className="rounded-xl border p-4 space-y-3"
               style={{ borderColor: "var(--border)", background: "var(--bg)" }}
@@ -283,21 +449,26 @@ function SignupForm() {
                 </>
               )}
             </div>
+            )}
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (isMusician && !tosAccepted)}
               className="w-full py-2.5 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md mt-2"
             >
               {loading
-                ? selectedVenue ? "Creating & claiming venue…" : "Creating account…"
-                : selectedVenue ? "Create account & claim venue" : "Create free account"}
+                ? !isMusician && selectedVenue ? "Creating & claiming venue…" : "Creating account…"
+                : isMusician
+                  ? "Create musician account"
+                  : selectedVenue ? "Create account & claim venue" : "Create free account"}
             </button>
           </form>
 
-          <p className="mt-4 text-xs text-center" style={{ color: "var(--muted)" }}>
-            By signing up you agree to our Terms of Service and Privacy Policy.
-          </p>
+          {!isMusician && (
+            <p className="mt-4 text-xs text-center" style={{ color: "var(--muted)" }}>
+              By signing up you agree to our Terms of Service and Privacy Policy.
+            </p>
+          )}
         </div>
 
         <p className="text-center mt-6 text-sm" style={{ color: "var(--muted)" }}>

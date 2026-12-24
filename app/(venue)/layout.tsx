@@ -2,6 +2,7 @@ import { auth, signOut } from "@/auth";
 import { redirect } from "next/navigation";
 import { SidebarNav } from "@/components/SidebarNav";
 import { LogOut } from "lucide-react";
+import { AccountStatusBanner, getAccountStatus } from "@/components/AccountStatusBanner";
 
 async function SignOutForm() {
   async function handleSignOut() {
@@ -27,7 +28,9 @@ export default async function VenueLayout({ children }: { children: React.ReactN
   const role = (session?.user as { role?: string })?.role;
 
   if (!session) redirect("/login");
+  if (role === "MUSICIAN") redirect("/artist");
   if (role !== "VENUE_OWNER") redirect("/onboarding");
+  const status = await getAccountStatus(session.user!.id!);
 
   return (
     <div className="flex min-h-screen" style={{ background: "var(--bg)" }}>
@@ -60,7 +63,8 @@ export default async function VenueLayout({ children }: { children: React.ReactN
 
       {/* ── Main content ── */}
       <main className="flex-1 min-w-0 overflow-auto">
-        {children}
+        <AccountStatusBanner {...status} />
+        {!status.suspended && children}
       </main>
     </div>
   );

@@ -7,7 +7,8 @@ const VENUE_TABLE = process.env.MYSQL_VENUE_TABLE ?? "tbl_venues";
 
 export async function POST(req: Request) {
   try {
-    const { name, email, password, mysqlId } = await req.json();
+    const { name, email, password, mysqlId, partnerType, artistName, tosAccepted, sourceArtistId } = await req.json();
+    const isMusician = partnerType === "MUSICIAN";
 
     if (!email || !password) {
       return NextResponse.json(
@@ -23,7 +24,19 @@ export async function POST(req: Request) {
       );
     }
 
-    const existing = await db.user.findUnique({ where: { email } });
+    if (isMusician) {
+      if (!artistName?.trim()) {
+        return NextResponse.json({ error: "Artist or band name is required." }, { status: 400 });
+      }
+      if (tosAccepted !== true) {
+        return NextResponse.json(
+          { error: "You must accept the Terms of Service and confirm you own the music you upload." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const existing = await db.user.findUnique({ where: { email: email.toLowerCase().trim() } });
     if (existing) {
       return NextResponse.json(
         { error: "An account with that email already exists." },
@@ -38,8 +51,22 @@ export async function POST(req: Request) {
         email: email.toLowerCase().trim(),
         passwordHash,
         name: name?.trim() || null,
+        ...(isMusician ? { role: "MUSICIAN" as const, tosAcceptedAt: new Date() } : {}),
       },
     });
+
+    if (isMusician) {
+      await db.artist.create({
+        data: {
+          ownerId: user.id,
+          name: artistName.trim(),
+          // A claimed listing waits for admin approval before it is shown to venues.
+          sourceArtistId: sourceArtistId ? String(sourceArtistId) : null,
+          claimStatus: sourceArtistId ? "PENDING" : "NONE",
+        },
+      });
+      return NextResponse.json({ id: user.id, email: user.email, partnerType: "MUSICIAN" }, { status: 201 });
+    }
 
     // If a venue was selected during signup, claim it now while we have the
     // user id on the server. This avoids the session-cookie timing race that

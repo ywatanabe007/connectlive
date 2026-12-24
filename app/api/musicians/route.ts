@@ -1,0 +1,42 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireVenue, visibleArtistWhere } from "@/lib/artist";
+import type { Prisma } from "@prisma/client";
+
+/**
+ * Venues browse musicians. Filters: q (name), genre, city, date (YYYY-MM-DD:
+ * only musicians who marked that date open and have no show that day), maxFee.
+ */
+export async function GET(req: Request) {
+  const r = await requireVenue();
+  if ("error" in r) return r.error;
+
+  const p = new URL(req.url).searchParams;
+  const q = p.get("q")?.trim();
+  const genre = p.get("genre")?.trim();
+  const city = p.get("city")?.trim();
+  const date = p.get("date")?.trim();
+  const maxFee = p.get("maxFee") ? Number(p.get("maxFee")) : null;
+
+  const where: Prisma.ArtistWhereInput = { ...visibleArtistWhere };
+  const and: Prisma.ArtistWhereInput[] = [];
+  if (q) and.push({ name: { contains: q, mode: "insensitive" } });
+  if (genre) and.push({ genres: { has: genre } });
+  if (city) and.push({ city: { contains: city, mode: "insensitive" } });
+  if (maxFee != null && Number.isFinite(maxFee)) and.push({ OR: [{ feeMin: null }, { feeMin: { lte: maxFee } }] });
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const d = new Date(date);
+    const next = new Date(d.getTime() + 864e5);
+    and.push({ availability: { some: { date: d, status: "OPEN" } } });
+    and.push({ gigs: { none: { date: { gte: d, lt: next }, status: "UPCOMING" } } });
+  }
+  if (and.length) where.AND = and;
+
+  const artists = await db.artist.findMany({
+    where,
+    include: { samples: { orderBy: { createdAt: "asc" }, take: 3 } },
+    orderBy: [{ updatedAt: "desc" }],
+    take: 60,
+  });
+  return NextResponse.json(artists);
+}

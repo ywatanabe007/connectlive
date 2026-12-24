@@ -42,6 +42,7 @@ export default async function AdminUsersPage() {
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                     u.role === "ADMIN" ? "bg-purple-100 text-purple-700" :
                     u.role === "VENUE_OWNER" ? "bg-blue-50 text-blue-600" :
+                    u.role === "MUSICIAN" ? "bg-fuchsia-50 text-fuchsia-600" :
                     "bg-gray-100 text-gray-500"
                   }`}>{u.role}</span>
                 </td>
@@ -52,7 +53,13 @@ export default async function AdminUsersPage() {
                   {new Date(u.createdAt).toLocaleDateString()}
                 </td>
                 <td className="px-6 py-3">
-                  <AdminUserActions userId={u.id} currentRole={u.role} />
+                  <AdminUserActions
+                    userId={u.id}
+                    currentRole={u.role}
+                    currentIsAdmin={u.isAdmin}
+                    strikes={u.cancellationStrikes}
+                    suspended={u.suspended}
+                  />
                 </td>
               </tr>
             ))}
