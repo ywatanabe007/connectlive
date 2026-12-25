@@ -18,9 +18,8 @@ export function describeGig(g: Pick<GigPost, "title" | "date" | "startTime" | "b
 }
 
 /**
- * Tell musicians in the venue's state about a new gig. Only musicians whose styles
- * match (or who listed none, or when the gig wants any style); capped to keep it
- * from turning into spam.
+ * Tell every musician on the portal in the venue's state about a new gig, whatever
+ * styles they play (the email says which styles the venue wants).
  */
 export async function notifyMusiciansOfGig(gig: GigPost, venue: Venue) {
   const artists = await db.artist.findMany({
@@ -29,16 +28,20 @@ export async function notifyMusiciansOfGig(gig: GigPost, venue: Venue) {
       claimStatus: { in: ["NONE", "APPROVED"] },
       owner: { suspended: false },
       state: { equals: venue.state, mode: "insensitive" },
-      ...(gig.genres.length ? { OR: [{ genres: { hasSome: gig.genres } }, { genres: { isEmpty: true } }] } : {}),
     },
     include: { owner: { select: { email: true } } },
-    take: 100,
+    take: 500,
   });
   for (const a of artists) {
     await notify(
       a.owner.email,
       `New gig near you: ${gig.title} at ${venue.name}`,
-      [`${venue.name} posted a gig: ${describeGig(gig, venue)}.`, ...(gig.details ? [gig.details] : []), "Apply from Open gigs in your musician portal."],
+      [
+        `${venue.name} posted a gig: ${describeGig(gig, venue)}.`,
+        `Styles wanted: ${gig.genres.length ? gig.genres.join(", ") : "any"}.`,
+        ...(gig.details ? [gig.details] : []),
+        "Apply from Open gigs in your musician portal.",
+      ],
       "/artist/gigs"
     );
   }
