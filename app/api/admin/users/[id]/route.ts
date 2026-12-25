@@ -62,6 +62,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
     if (incentiveIds.length > 0) {
       await db.redemption.deleteMany({ where: { incentiveId: { in: incentiveIds } } });
     }
+    await db.gigPost.deleteMany({ where: { venueId } });
     await db.booking.deleteMany({ where: { venueId } });
     await db.gig.updateMany({ where: { venueId }, data: { venueId: null } });
     await db.incentive.deleteMany({ where: { venueId } });

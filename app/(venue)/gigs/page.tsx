@@ -1,0 +1,218 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Plus, Check, X, Users, ExternalLink, MapPin } from "lucide-react";
+import { MUSIC_GENRES } from "@/lib/constants";
+import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
+
+type Applicant = {
+  id: string; status: string; fee: number | null; message: string | null;
+  artist: {
+    id: string; name: string; city: string | null; state: string | null; genres: string[]; groupSize: string | null; bio: string | null;
+    feeMin: number | null; feeMax: number | null; imageUrl: string | null; spotifyUrl: string | null; youtubeUrl: string | null; instagramUrl: string | null;
+    samples: { id: string; title: string; url: string }[];
+  };
+};
+type Post = {
+  id: string; title: string; date: string; startTime: string; endTime: string | null; genres: string[];
+  budgetMin: number | null; budgetMax: number | null; details: string | null; status: "OPEN" | "FILLED" | "CANCELLED";
+  applications: Applicant[];
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+const EMPTY = { title: "", date: "", startTime: "20:00", endTime: "", genres: [] as string[], budgetMin: "", budgetMax: "", details: "" };
+
+export default function VenueGigsPage() {
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [form, setForm] = useState(EMPTY);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function load() {
+    const res = await fetch("/api/gig-posts");
+    const d = await res.json();
+    if (res.ok) setPosts(d.posts ?? []);
+    else { setError(d.error || "Couldn't load your gigs."); setPosts([]); }
+  }
+  useEffect(() => {
+    load();
+    if (new URLSearchParams(window.location.search).get("new") === "1") setShowForm(true);
+  }, []);
+
+  async function post(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("new"); setError(""); setNotice("");
+    const res = await fetch("/api/gig-posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    const d = await res.json();
+    if (res.ok) {
+      setForm(EMPTY); setShowForm(false);
+      setNotice("Gig posted. Musicians in your state who play those styles have been emailed, and applicants will show up here.");
+      await load();
+    } else setError(d.error || "Couldn't post the gig.");
+    setBusy(null);
+  }
+
+  async function decide(postId: string, appId: string, action: "accept" | "decline") {
+    if (action === "accept" && !confirm("Book this musician? This confirms the booking and closes the gig to other applicants.")) return;
+    setBusy(appId); setError(""); setNotice("");
+    const res = await fetch(`/api/gig-posts/${postId}/applications/${appId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    const d = await res.json();
+    if (res.ok) {
+      if (action === "accept") setNotice("Booked! The show is now on your Events page and in the ConnectLive app, and it's listed under Bookings. Pay the musician directly as agreed.");
+      await load();
+    } else setError(d.error || "Something went wrong.");
+    setBusy(null);
+  }
+
+  async function cancel(postId: string) {
+    if (!confirm("Cancel this gig? Applicants will be told.")) return;
+    setBusy(postId);
+    const res = await fetch(`/api/gig-posts/${postId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel" }) });
+    if (res.ok) await load(); else setError((await res.json()).error);
+    setBusy(null);
+  }
+
+  const toggleGenre = (g: string) => setForm((f) => ({ ...f, genres: f.genres.includes(g) ? f.genres.filter((x) => x !== g) : [...f.genres, g] }));
+
+  if (!posts) return <Spinner />;
+  const open = posts.filter((p) => p.status === "OPEN" && p.date.slice(0, 10) >= today());
+  const closed = posts.filter((p) => !open.includes(p)).reverse();
+
+  return (
+    <div className="p-8 max-w-4xl mx-auto">
+      <PageHeader
+        title="Gigs"
+        subtitle="Post the gig you need. Musicians nearby apply with their fee, and you pick who plays."
+        action={!showForm ? <button onClick={() => setShowForm(true)} className={primaryBtn}><Plus className="w-4 h-4" /> Post a gig</button> : undefined}
+      />
+      {error && <Alert kind="error">{error}</Alert>}
+      {notice && <Alert kind="success">{notice}</Alert>}
+
+      {showForm && (
+        <Card>
+          <h2 className="font-semibold mb-4" style={{ color: "var(--fg)" }}>Post a gig</h2>
+          <form onSubmit={post} className="grid grid-cols-2 gap-4">
+            <div className="col-span-2"><Label>Title *</Label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Friday night acoustic set" className={inputCls} style={inputStyle} /></div>
+            <div><Label>Date *</Label><input type="date" min={today()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={inputCls} style={inputStyle} /></div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><Label>Start *</Label><input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className={inputCls} style={inputStyle} /></div>
+              <div><Label>End</Label><input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className={inputCls} style={inputStyle} /></div>
+            </div>
+            <div><Label>Budget from ($)</Label><input type="number" min={0} value={form.budgetMin} onChange={(e) => setForm({ ...form, budgetMin: e.target.value })} placeholder="200" className={inputCls} style={inputStyle} /></div>
+            <div><Label>Budget up to ($)</Label><input type="number" min={0} value={form.budgetMax} onChange={(e) => setForm({ ...form, budgetMax: e.target.value })} placeholder="400" className={inputCls} style={inputStyle} /></div>
+            <div className="col-span-2">
+              <Label>Styles you&apos;re looking for</Label>
+              <div className="flex flex-wrap gap-2">
+                {MUSIC_GENRES.map((g) => {
+                  const on = form.genres.includes(g);
+                  return (
+                    <button key={g} type="button" onClick={() => toggleGenre(g)} aria-pressed={on}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${on ? "bg-purple-600 border-purple-600 text-white" : "hover:border-purple-400"}`}
+                      style={on ? undefined : { borderColor: "var(--border)", color: "var(--fg)" }}>
+                      {g}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs mt-1.5" style={{ color: "var(--muted)" }}>Leave empty to welcome any style.</p>
+            </div>
+            <div className="col-span-2"><Label>Details</Label><textarea rows={3} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} placeholder="The crowd, the room, sound system, load-in, set length…" className={inputCls} style={inputStyle} /></div>
+            <p className="col-span-2 text-xs" style={{ color: "var(--muted)" }}>You pay the musician directly. ConnectLive doesn&apos;t handle payment.</p>
+            <div className="col-span-2 flex gap-2">
+              <button type="submit" disabled={busy === "new"} className={primaryBtn}>{busy === "new" ? "Posting…" : "Post gig"}</button>
+              <button type="button" onClick={() => setShowForm(false)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>Cancel</button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      <h2 className="text-sm font-semibold mb-3 mt-2" style={{ color: "var(--muted)" }}>Open gigs ({open.length})</h2>
+      {open.length === 0 && !showForm && (
+        <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No open gigs. Post one and local musicians can apply.</p></Card>
+      )}
+
+      {open.map((p) => {
+        const pending = p.applications.filter((a) => a.status === "PENDING");
+        return (
+          <Card key={p.id}>
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <p className="font-semibold text-lg" style={{ color: "var(--fg)" }}>{p.title}</p>
+                <p className="text-sm" style={{ color: "var(--muted)" }}>
+                  {fmtDate(p.date)} · {fmtTime(p.startTime)}{p.endTime ? `–${fmtTime(p.endTime)}` : ""}
+                  {fmtFee(p.budgetMin, p.budgetMax) ? ` · ${fmtFee(p.budgetMin, p.budgetMax)}` : ""}
+                </p>
+                {p.genres.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">{p.genres.map((g) => <span key={g} className="text-xs px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">{g}</span>)}</div>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium inline-flex items-center gap-1"><Users className="w-3 h-3" />{pending.length} applicant{pending.length === 1 ? "" : "s"}</span>
+                <button disabled={busy === p.id} onClick={() => cancel(p.id)} className="text-xs text-red-600 hover:underline">Cancel gig</button>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {pending.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--muted)" }}>No applicants yet. Musicians nearby have been notified.</p>
+              ) : pending.map((a) => (
+                <div key={a.id} className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="font-semibold" style={{ color: "var(--fg)" }}>{a.artist.name}</p>
+                      <p className="text-xs inline-flex items-center gap-1" style={{ color: "var(--muted)" }}>
+                        <MapPin className="w-3 h-3" />{[a.artist.city, a.artist.state].filter(Boolean).join(", ") || "Location not set"}
+                        {a.artist.groupSize ? ` · ${a.artist.groupSize}` : ""}
+                        {a.artist.genres.length ? ` · ${a.artist.genres.slice(0, 3).join(", ")}` : ""}
+                      </p>
+                    </div>
+                    <span className="text-sm font-semibold text-purple-700">{a.fee != null ? `$${a.fee}` : fmtFee(a.artist.feeMin, a.artist.feeMax) ?? "Fee not given"}</span>
+                  </div>
+                  {a.message && <p className="text-sm mt-2 italic" style={{ color: "var(--fg)" }}>“{a.message}”</p>}
+                  {a.artist.samples.length > 0 && (
+                    <div className="mt-3 grid sm:grid-cols-2 gap-2">
+                      {a.artist.samples.map((s) => (
+                        <div key={s.id}><p className="text-xs mb-1" style={{ color: "var(--muted)" }}>{s.title}</p><audio controls preload="none" src={s.url} className="w-full h-9" /></div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3 mt-3">
+                    <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "accept")} className={primaryBtn}><Check className="w-4 h-4" /> Book</button>
+                    <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "decline")} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
+                    {[["Spotify", a.artist.spotifyUrl], ["YouTube", a.artist.youtubeUrl], ["Instagram", a.artist.instagramUrl]].filter(([, u]) => u).map(([label, u]) => (
+                      <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        );
+      })}
+
+      {closed.length > 0 && (
+        <>
+          <h2 className="text-sm font-semibold mb-3 mt-8" style={{ color: "var(--muted)" }}>Filled, cancelled and past</h2>
+          {closed.map((p) => {
+            const booked = p.applications.find((a) => a.status === "ACCEPTED");
+            return (
+              <Card key={p.id}>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div>
+                    <p className="font-semibold" style={{ color: "var(--fg)" }}>{p.title}</p>
+                    <p className="text-sm" style={{ color: "var(--muted)" }}>{fmtDate(p.date)} · {fmtTime(p.startTime)}{booked ? ` · ${booked.artist.name}` : ""}</p>
+                  </div>
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${p.status === "FILLED" ? "bg-emerald-50 text-emerald-700" : p.status === "CANCELLED" ? "bg-red-50 text-red-600" : "bg-gray-100 text-gray-600"}`}>
+                    {p.status === "FILLED" ? "Booked" : p.status === "CANCELLED" ? "Cancelled" : "Expired"}
+                  </span>
+                </div>
+              </Card>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}

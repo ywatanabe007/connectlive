@@ -60,6 +60,7 @@ export const config = {
     "/events/:path*",
     "/settings/:path*",
     "/musicians/:path*",
+    "/gigs/:path*",
     "/bookings/:path*",
     "/artist/:path*",
     "/admin/:path*",

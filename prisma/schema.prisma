@@ -79,6 +79,7 @@ model Venue {
   events             Event[]
   bookings           Booking[]
   gigs               Gig[]
+  gigPosts           GigPost[]
   createdAt          DateTime    @default(now())
 }
 
@@ -168,6 +169,7 @@ model Artist {
   gigs              Gig[]
   availability      Availability[]
   bookings          Booking[]
+  gigApplications   GigApplication[]
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 }
@@ -232,4 +234,41 @@ model Booking {
   history      Json?         // [{ at, by, action, note }]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Posted gigs: a venue posts what it needs, musicians apply, the venue picks one.
+// ---------------------------------------------------------------------------
+
+model GigPost {
+  id           String           @id @default(cuid())
+  venueId      String
+  venue        Venue            @relation(fields: [venueId], references: [id])
+  title        String
+  date         DateTime
+  startTime    String
+  endTime      String?
+  genres       String[]         // styles wanted; empty = any
+  budgetMin    Int?             // USD, paid directly by the venue
+  budgetMax    Int?
+  details      String?
+  status       String           @default("OPEN") // OPEN | FILLED | CANCELLED
+  bookingId    String?          // set when an applicant is accepted
+  applications GigApplication[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+model GigApplication {
+  id        String   @id @default(cuid())
+  gigPostId String
+  gigPost   GigPost  @relation(fields: [gigPostId], references: [id], onDelete: Cascade)
+  artistId  String
+  artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  message   String?
+  fee       Int?     // musician's asking fee, USD
+  status    String   @default("PENDING") // PENDING | ACCEPTED | DECLINED | WITHDRAWN
+  createdAt DateTime @default(now())
+
+  @@unique([gigPostId, artistId])
 }

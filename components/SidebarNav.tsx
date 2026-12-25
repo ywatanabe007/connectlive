@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Zap, Calendar, Settings, Music, Handshake } from "lucide-react";
+import { LayoutDashboard, Zap, Calendar, Settings, Music, Handshake, Megaphone } from "lucide-react";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/incentives", icon: Zap, label: "Incentives" },
   { href: "/events", icon: Calendar, label: "Events" },
+  { href: "/gigs", icon: Megaphone, label: "Gigs" },
   { href: "/musicians", icon: Music, label: "Musicians" },
   { href: "/bookings", icon: Handshake, label: "Bookings" },
   { href: "/settings", icon: Settings, label: "Settings" },

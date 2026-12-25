@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { db } from "@/lib/db";
+import { addHistory, bookingInclude, createShowForBooking, notify } from "@/lib/bookings";
+import { describeGig } from "@/lib/gigs";
+
+type RouteParams = { params: Promise<{ id: string; appId: string }> };
+
+/**
+ * Venue accepts or declines an applicant.
+ * Accept = a confirmed booking (show added to both calendars and the app); the gig is
+ * marked filled and the other applicants are told.
+ */
+export async function PATCH(req: Request, { params }: RouteParams) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { id, appId } = await params;
+  const { action } = await req.json().catch(() => ({}));
+
+  const post = await db.gigPost.findUnique({ where: { id }, include: { venue: { include: { owner: true } } } });
+  if (!post || post.venue.ownerId !== session.user.id) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (post.venue.owner.suspended) return NextResponse.json({ error: "Your account is suspended." }, { status: 403 });
+  const app = await db.gigApplication.findFirst({ where: { id: appId, gigPostId: id }, include: { artist: { include: { owner: true } } } });
+  if (!app) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (post.status !== "OPEN" || app.status !== "PENDING") return NextResponse.json({ error: "This application can't be changed any more." }, { status: 400 });
+  const what = describeGig(post, post.venue);
+
+  if (action === "decline") {
+    await db.gigApplication.update({ where: { id: appId }, data: { status: "DECLINED" } });
+    await notify(app.artist.owner.email, `Update on your application: ${post.title}`, [`${post.venue.name} went with someone else for ${what}. Keep an eye on Open gigs for more.`], "/artist/gigs");
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action !== "accept") return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+
+  // Create the confirmed booking, then the show.
+  const booking = await db.booking.create({
+    data: {
+      venueId: post.venueId,
+      artistId: app.artistId,
+      date: post.date,
+      startTime: post.startTime,
+      endTime: post.endTime,
+      offeredFee: app.fee ?? post.budgetMax ?? post.budgetMin,
+      message: post.details,
+      status: "CONFIRMED",
+      history: addHistory({ history: null }, "VENUE", "accepted gig application", post.title),
+    },
+    include: bookingInclude,
+  });
+  const eventId = await createShowForBooking(booking);
+  await db.booking.update({ where: { id: booking.id }, data: { eventId } });
+
+  await db.gigPost.update({ where: { id }, data: { status: "FILLED", bookingId: booking.id } });
+  await db.gigApplication.update({ where: { id: appId }, data: { status: "ACCEPTED" } });
+  const others = await db.gigApplication.findMany({
+    where: { gigPostId: id, status: "PENDING", NOT: { id: appId } },
+    include: { artist: { include: { owner: true } } },
+  });
+  await db.gigApplication.updateMany({ where: { gigPostId: id, status: "PENDING", NOT: { id: appId } }, data: { status: "DECLINED" } });
+
+  await notify(
+    app.artist.owner.email,
+    `You got the gig: ${post.title} at ${post.venue.name}`,
+    [`${post.venue.name} accepted your application. Confirmed: ${what}${booking.offeredFee != null ? `, $${booking.offeredFee}` : ""}.`, "It's on your calendar and in the ConnectLive app. The venue pays you directly as agreed."],
+    "/artist/bookings"
+  );
+  for (const o of others) {
+    await notify(o.artist.owner.email, `Update on your application: ${post.title}`, [`${post.venue.name} has filled ${what}. Keep an eye on Open gigs for more.`], "/artist/gigs");
+  }
+  return NextResponse.json({ ok: true, bookingId: booking.id });
+}

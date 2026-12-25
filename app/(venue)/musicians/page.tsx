@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, MapPin, Users, Send, X, ExternalLink, Music, Headphones, Guitar, MicVocal, Piano, Disc3, Sun, Star, Flame, Drum } from "lucide-react";
+import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone } from "lucide-react";
+import Link from "next/link";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee } from "@/components/ui";
 
@@ -10,12 +11,6 @@ type Artist = {
   travelRadiusMiles: number | null; groupSize: string | null; setLengths: string | null; feeMin: number | null; feeMax: number | null;
   imageUrl: string | null; spotifyUrl: string | null; youtubeUrl: string | null; instagramUrl: string | null; websiteUrl: string | null;
   samples: { id: string; title: string; url: string }[];
-};
-
-type Listed = {
-  sourceArtistId: string; name: string; city: string | null; state: string | null; category: string | null;
-  description: string | null; imageUrl: string | null; url: string | null; source: string;
-  genre: keyof typeof GENRE_STYLE;
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -29,35 +24,14 @@ export default function MusiciansPage() {
   const [req, setReq] = useState({ date: "", startTime: "20:00", endTime: "", setLength: "", offeredFee: "", message: "" });
   const [busy, setBusy] = useState(false);
 
-  // Musicians from the ConnectLive database (scraped) who haven't joined the portal yet
-  const [listed, setListed] = useState<Listed[] | null>(null);
-  const [listedTotal, setListedTotal] = useState(0);
-  const [listedPage, setListedPage] = useState(1);
-  const [listedError, setListedError] = useState("");
-
-  const loadListed = useCallback(async (f = filters, page = 1) => {
-    if (page === 1) setListed(null);
-    setListedError("");
-    const params = new URLSearchParams({ page: String(page) });
-    if (f.q) params.set("q", f.q);
-    if (f.city) params.set("city", f.city);
-    const res = await fetch(`/api/musicians/listed?${params}`);
-    const d = await res.json();
-    if (!res.ok) { setListedError(d.error || "Couldn't load musicians."); setListed((x) => x ?? []); return; }
-    setListedTotal(d.total);
-    setListedPage(page);
-    setListed((x) => (page === 1 ? d.musicians : [...(x ?? []), ...d.musicians]));
-  }, [filters]);
-
   const search = useCallback(async (f = filters) => {
     setArtists(null);
-    loadListed(f, 1);
     const params = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
     const res = await fetch(`/api/musicians?${params}`);
     const d = await res.json();
     if (!res.ok) { setError(d.error || "Search failed."); setArtists([]); return; }
     setArtists(d);
-  }, [filters, loadListed]);
+  }, [filters]);
 
   useEffect(() => { search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -88,7 +62,7 @@ export default function MusiciansPage() {
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
-      <PageHeader title="Find musicians" subtitle="Musicians on the portal can be booked here: listen to samples, then send a request. The musician accepts, declines or suggests different terms." />
+      <PageHeader title="Find musicians" subtitle="Listen to samples, then send a booking request. The musician accepts, declines or suggests different terms." />
       {sent && <Alert kind="success">{sent}</Alert>}
       {error && !booking && <Alert kind="error">{error}</Alert>}
 
@@ -159,32 +133,15 @@ export default function MusiciansPage() {
         </div>
       )}
 
-      {/* Musicians found by ConnectLive's music sources who haven't joined the portal */}
-      <div className="mt-10">
-        <h2 className="text-lg font-semibold" style={{ color: "var(--fg)" }}>
-          More musicians in ConnectLive{listed && listedTotal > 0 ? ` (${listedTotal.toLocaleString()})` : ""}
-        </h2>
-        <p className="text-sm mt-1 mb-4" style={{ color: "var(--muted)" }}>
-          Local acts listed in the ConnectLive app that haven&apos;t joined the partner portal yet. You can book them here once they sign up.
-          {(filters.genre || filters.date || filters.maxFee) && " Genre, date and budget filters don't apply to this list."}
-        </p>
-        {listedError && <Alert kind="error">{listedError}</Alert>}
-        {listed === null ? <Spinner /> : listed.length === 0 ? (
-          !listedError && <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No listed musicians match{filters.q || filters.city ? " that name or city" : ""}.</p></Card>
-        ) : (
-          <>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {listed.map((m) => <ListedCard key={m.sourceArtistId} m={m} />)}
-            </div>
-            {listed.length < listedTotal && (
-              <div className="mt-4 text-center">
-                <button onClick={() => loadListed(filters, listedPage + 1)} className="text-sm font-semibold text-purple-600 hover:text-purple-700">
-                  Show more ({(listedTotal - listed.length).toLocaleString()} more)
-                </button>
-              </div>
-            )}
-          </>
-        )}
+      {/* Can't find the right act? Post a gig and let musicians come to you. */}
+      <div className="mt-8 rounded-2xl p-6 bg-gradient-to-r from-purple-600 to-fuchsia-500 text-white flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <p className="font-semibold text-lg">Can&apos;t find the right act?</p>
+          <p className="text-sm text-white/85">Post your gig and local musicians will apply with their fee. You pick who plays.</p>
+        </div>
+        <Link href="/gigs?new=1" className="inline-flex items-center gap-2 py-2.5 px-4 rounded-xl font-semibold bg-white text-purple-700 hover:bg-white/90">
+          <Megaphone className="w-4 h-4" /> Post a gig
+        </Link>
       </div>
 
       {booking && (
@@ -208,52 +165,6 @@ export default function MusiciansPage() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-// Each style of act gets its own colours, icon and label, so the grid is easy to scan without photos.
-const GENRE_STYLE = {
-  dj:        { label: "DJ / Electronic",  Icon: Headphones, tile: "from-sky-500 to-indigo-600",     chip: "bg-sky-50 text-sky-700" },
-  latin:     { label: "Latin",            Icon: Flame,      tile: "from-orange-500 to-rose-500",    chip: "bg-orange-50 text-orange-700" },
-  jazz:      { label: "Jazz & Blues",     Icon: Piano,      tile: "from-indigo-700 to-blue-500",    chip: "bg-indigo-50 text-indigo-700" },
-  funk:      { label: "Funk & Soul",      Icon: Disc3,      tile: "from-fuchsia-500 to-amber-400",  chip: "bg-fuchsia-50 text-fuchsia-700" },
-  country:   { label: "Country & Folk",   Icon: Guitar,     tile: "from-amber-500 to-orange-600",   chip: "bg-amber-50 text-amber-800" },
-  hiphop:    { label: "Hip-Hop",          Icon: MicVocal,   tile: "from-zinc-700 to-violet-600",    chip: "bg-violet-50 text-violet-700" },
-  reggae:    { label: "Reggae & Island",  Icon: Sun,        tile: "from-emerald-500 to-yellow-400", chip: "bg-emerald-50 text-emerald-700" },
-  classical: { label: "Classical",        Icon: Music,      tile: "from-slate-600 to-slate-400",    chip: "bg-slate-100 text-slate-700" },
-  tribute:   { label: "Tribute & Covers", Icon: Star,       tile: "from-pink-500 to-purple-600",    chip: "bg-pink-50 text-pink-700" },
-  rock:      { label: "Rock",             Icon: Drum,       tile: "from-red-600 to-zinc-800",       chip: "bg-red-50 text-red-700" },
-  live:      { label: "Live music",       Icon: Music,      tile: "from-purple-500 to-fuchsia-500", chip: "bg-purple-50 text-purple-700" },
-} as const;
-
-function ListedCard({ m }: { m: Listed }) {
-  const [imgOk, setImgOk] = useState(Boolean(m.imageUrl));
-  const style = GENRE_STYLE[m.genre] ?? GENRE_STYLE.live;
-  const { Icon } = style;
-  return (
-    <div className="rounded-2xl border overflow-hidden shadow-sm hover:shadow-md transition-shadow" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-      <div className="h-28 w-full relative">
-        {imgOk && m.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.imageUrl} alt={m.name} loading="lazy" onError={() => setImgOk(false)} className="absolute inset-0 w-full h-full object-cover" />
-        ) : (
-          <div className={`absolute inset-0 bg-gradient-to-br ${style.tile} overflow-hidden`}>
-            {/* large faint icon as texture, small crisp icon as the badge */}
-            <Icon className="absolute -right-4 -bottom-6 w-32 h-32 text-white/15" aria-hidden="true" />
-            <div className="absolute left-4 top-4 w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-              <Icon className="w-5 h-5 text-white" aria-hidden="true" />
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="px-4 py-3">
-        <p className="font-semibold truncate" style={{ color: "var(--fg)" }} title={m.name}>{m.name}</p>
-        <p className="text-sm truncate mt-0.5" style={{ color: "var(--muted)" }}>
-          {[m.city, m.state].filter(Boolean).join(", ") || "City unknown"}
-        </p>
-        <span className={`inline-block mt-2 text-[11px] font-medium px-2 py-0.5 rounded-full ${style.chip}`}>{style.label}</span>
-      </div>
     </div>
   );
 }
