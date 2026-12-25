@@ -6,7 +6,9 @@ import { getPool, cleanScrapedDescription } from "@/lib/mysql-sync";
  * They live in the same table as venues, marked by `source`. Settings (Vercel):
  *   MYSQL_MUSIC_SOURCES        comma-separated, default "local_music,osm_music,overture_music"
  *   MYSQL_VENUE_TABLE_PROD     table to read (falls back to MYSQL_VENUE_TABLE)
- * Only rows with an `artist_name` are shown, and that column is the musician's name.
+ * The name shown is the artist-name column when the table has one and it's filled in,
+ * otherwise `event_title` (the "Venue" column in the admin), which holds the act's
+ * name for these sources. Rows that are clearly show titles are left out.
  */
 export const MUSIC_SOURCES = (process.env.MYSQL_MUSIC_SOURCES ?? "local_music,osm_music,overture_music")
   .split(",")
@@ -25,8 +27,8 @@ const TABLE = (() => {
 let artistColumnCache: string | null = null;
 export class ArtistColumnMissing extends Error {}
 
-async function artistColumn(): Promise<string> {
-  if (artistColumnCache) return artistColumnCache;
+async function artistColumn(): Promise<string | null> {
+  if (artistColumnCache !== null) return artistColumnCache || null;
   const [cols] = await getPool().query<any[]>(
     `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
     [TABLE]
@@ -36,23 +38,17 @@ async function artistColumn(): Promise<string> {
   const col =
     find(/^artist_?name$/i) ??
     find(/^(artists?|performers?|performer_?name|band_?name|act_?name|artist_?names)$/i) ??
-    find(/artist|performer/i);
-  if (!col) {
-    // Say where an artist_name column does exist, to point us at the right table.
-    const [elsewhere] = await getPool().query<any[]>(
-      `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND (COLUMN_NAME LIKE '%artist%' OR COLUMN_NAME LIKE '%performer%')
-        ORDER BY TABLE_NAME LIMIT 30`
-    );
-    const found = elsewhere.map((r) => `${r.t ?? r.TABLE_NAME}.${r.c ?? r.COLUMN_NAME}`);
-    throw new ArtistColumnMissing(
-      `No artist name column in ${TABLE}. Its columns are: ${names.join(", ")}.` +
-        (found.length ? ` Artist columns found in other tables: ${found.join(", ")}.` : " No other table has an artist column either.")
-    );
-  }
-  artistColumnCache = col;
+    null;
+  artistColumnCache = col ?? "";
   return col;
 }
+
+/**
+ * Titles that are clearly events rather than an act's name
+ * (e.g. "Campus JAX 11-Year Anniversary Celebration - Jacob Bigham & Friends").
+ */
+const SHOW_TITLE_PATTERN =
+  "(anniversary|celebration|festival|presents|showcase|open mic|karaoke|trivia|happy hour|brunch|fundraiser|benefit concert| - )";
 
 /** "live_band" → "Live band" */
 function prettyLabel(v: unknown): string | null {
@@ -88,11 +84,16 @@ export async function searchScrapedMusicians(opts: {
   const limit = Math.min(100, Math.max(1, opts.limit ?? 24));
   const offset = Math.max(0, opts.offset ?? 0);
 
-  const A = `\`${await artistColumn()}\``;
+  const artistCol = await artistColumn();
+  // The act's name: artist column if filled in, otherwise event_title.
+  const A = artistCol
+    ? `COALESCE(NULLIF(TRIM(\`${artistCol}\`), ''), TRIM(event_title))`
+    : "TRIM(event_title)";
   const where: string[] = [
     `source IN (${MUSIC_SOURCES.map(() => "?").join(", ")})`,
     `${A} IS NOT NULL`,
-    `TRIM(${A}) <> ''`,
+    `${A} <> ''`,
+    `${A} NOT REGEXP '${SHOW_TITLE_PATTERN}'`,
   ];
   const params: (string | number)[] = [...MUSIC_SOURCES];
   if (opts.q) {
@@ -111,12 +112,12 @@ export async function searchScrapedMusicians(opts: {
   const pool = getPool();
 
   const [countRows] = await pool.query<any[]>(
-    `SELECT COUNT(DISTINCT LOWER(TRIM(${A}))) AS total FROM \`${TABLE}\` WHERE ${whereSql}`,
+    `SELECT COUNT(DISTINCT LOWER(${A})) AS total FROM \`${TABLE}\` WHERE ${whereSql}`,
     params
   );
   const [rows] = await pool.query<any[]>(
     `SELECT MIN(id) AS id,
-            MIN(TRIM(${A})) AS name,
+            MIN(${A}) AS name,
             MAX(city) AS city,
             MAX(state) AS state,
             MAX(COALESCE(experience_category, business_type)) AS category,
@@ -126,7 +127,7 @@ export async function searchScrapedMusicians(opts: {
             MIN(source) AS source
        FROM \`${TABLE}\`
       WHERE ${whereSql}
-      GROUP BY LOWER(TRIM(${A}))
+      GROUP BY LOWER(${A})
       ORDER BY name ASC
       LIMIT ${limit} OFFSET ${offset}`,
     params
