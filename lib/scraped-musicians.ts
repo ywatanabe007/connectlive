@@ -38,8 +38,16 @@ async function artistColumn(): Promise<string> {
     find(/^(artists?|performers?|performer_?name|band_?name|act_?name|artist_?names)$/i) ??
     find(/artist|performer/i);
   if (!col) {
+    // Say where an artist_name column does exist, to point us at the right table.
+    const [elsewhere] = await getPool().query<any[]>(
+      `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND (COLUMN_NAME LIKE '%artist%' OR COLUMN_NAME LIKE '%performer%')
+        ORDER BY TABLE_NAME LIMIT 30`
+    );
+    const found = elsewhere.map((r) => `${r.t ?? r.TABLE_NAME}.${r.c ?? r.COLUMN_NAME}`);
     throw new ArtistColumnMissing(
-      `No artist name column found in ${TABLE}. Its columns are: ${names.join(", ")}`
+      `No artist name column in ${TABLE}. Its columns are: ${names.join(", ")}.` +
+        (found.length ? ` Artist columns found in other tables: ${found.join(", ")}.` : " No other table has an artist column either.")
     );
   }
   artistColumnCache = col;

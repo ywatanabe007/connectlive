@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVenue } from "@/lib/artist";
-import { searchScrapedMusicians } from "@/lib/scraped-musicians";
+import { searchScrapedMusicians, ArtistColumnMissing } from "@/lib/scraped-musicians";
 
 /**
  * Musicians the scraping engine found (sources local_music, osm_music,
@@ -32,6 +32,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ...result, page, pageSize: limit });
   } catch (err) {
     console.error("[musicians/listed]", err);
-    return NextResponse.json({ error: "Couldn't load musicians from the ConnectLive database.", total: 0, musicians: [] }, { status: 500 });
+    const detail = err instanceof ArtistColumnMissing ? ` ${err.message}` : err instanceof Error ? ` (${err.message})` : "";
+    return NextResponse.json({ error: `Couldn't load musicians from the ConnectLive database.${detail}`, total: 0, musicians: [] }, { status: 500 });
   }
 }
