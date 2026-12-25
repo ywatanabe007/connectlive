@@ -134,7 +134,7 @@ export async function searchScrapedMusicians(opts: {
        FROM \`${TABLE}\`
       WHERE ${whereSql}
       GROUP BY LOWER(${A})
-      ORDER BY name ASC
+      ORDER BY (MAX(image_url) IS NULL OR MAX(image_url) = '') ASC, name ASC
       LIMIT ${limit} OFFSET ${offset}`,
     params
   );

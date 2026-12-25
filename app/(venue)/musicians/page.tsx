@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, MapPin, Users, Send, X, ExternalLink } from "lucide-react";
+import { Search, MapPin, Users, Send, X, ExternalLink, Music } from "lucide-react";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee } from "@/components/ui";
 
@@ -211,7 +211,7 @@ export default function MusiciansPage() {
   );
 }
 
-// Gradient tiles for musicians without a photo, picked from the name so each act keeps its colour.
+// Tiles for musicians without a photo: a music note on a gradient picked from the name.
 const TILE_GRADIENTS = [
   "from-purple-500 to-fuchsia-500",
   "from-indigo-500 to-purple-500",
@@ -220,11 +220,6 @@ const TILE_GRADIENTS = [
   "from-pink-500 to-orange-400",
   "from-sky-500 to-indigo-500",
 ];
-
-function initials(name: string) {
-  const words = name.replace(/[^\p{L}\p{N}\s&]/gu, " ").split(/\s+/).filter((w) => w && w !== "&" && !/^(the|and|of)$/i.test(w));
-  return (words.slice(0, 2).map((w) => w[0]).join("") || name.slice(0, 1)).toUpperCase();
-}
 
 function ListedCard({ m }: { m: Listed }) {
   const [imgOk, setImgOk] = useState(Boolean(m.imageUrl));
@@ -243,7 +238,7 @@ function ListedCard({ m }: { m: Listed }) {
           />
         ) : (
           <div className={`absolute inset-0 bg-gradient-to-br ${gradient} flex items-center justify-center`}>
-            <span className="text-3xl font-bold text-white/90 tracking-wide">{initials(m.name)}</span>
+            <Music className="w-10 h-10 text-white/80" aria-hidden="true" />
           </div>
         )}
       </div>
