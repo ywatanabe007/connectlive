@@ -7,8 +7,8 @@ import { getPool, cleanScrapedDescription } from "@/lib/mysql-sync";
  *   MYSQL_MUSIC_SOURCES        comma-separated, default "local_music,osm_music,overture_music"
  *   MYSQL_VENUE_TABLE_PROD     table to read (falls back to MYSQL_VENUE_TABLE)
  * The name shown is the artist-name column when the table has one and it's filled in,
- * otherwise `event_title` (the "Venue" column in the admin), which holds the act's
- * name for these sources. Rows that are clearly show titles are left out.
+ * otherwise the name at the start of the description ("<Artist> performs live at …"),
+ * otherwise `event_title`. Rows that are still clearly show titles are left out.
  */
 export const MUSIC_SOURCES = (process.env.MYSQL_MUSIC_SOURCES ?? "local_music,osm_music,overture_music")
   .split(",")
@@ -85,10 +85,16 @@ export async function searchScrapedMusicians(opts: {
   const offset = Math.max(0, opts.offset ?? 0);
 
   const artistCol = await artistColumn();
-  // The act's name: artist column if filled in, otherwise event_title.
+  // Descriptions usually start "<Artist> performs live at …" or "<Artist> plays a DJ set at …":
+  // the text before that phrase is the cleanest artist name. Otherwise use the title.
+  const fromDescription = (phrase: string) =>
+    `WHEN description LIKE '% ${phrase}%' AND CHAR_LENGTH(TRIM(SUBSTRING_INDEX(description, ' ${phrase}', 1))) BETWEEN 1 AND 80
+       THEN TRIM(SUBSTRING_INDEX(description, ' ${phrase}', 1))`;
+  const fromText = `CASE ${fromDescription("performs live")} ${fromDescription("plays a DJ set")} ${fromDescription("plays live")} ELSE TRIM(event_title) END`;
+  // The act's name: artist column if filled in, otherwise the description/title.
   const A = artistCol
-    ? `COALESCE(NULLIF(TRIM(\`${artistCol}\`), ''), TRIM(event_title))`
-    : "TRIM(event_title)";
+    ? `COALESCE(NULLIF(TRIM(\`${artistCol}\`), ''), ${fromText})`
+    : fromText;
   const where: string[] = [
     `source IN (${MUSIC_SOURCES.map(() => "?").join(", ")})`,
     `${A} IS NOT NULL`,
