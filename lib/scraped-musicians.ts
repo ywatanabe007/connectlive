@@ -18,6 +18,34 @@ const TABLE = (() => {
   return /^[A-Za-z0-9_]+$/.test(t) ? t : "tbl_venues_near_you_staging";
 })();
 
+/**
+ * Find the column that holds the artist's name. Prefers `artist_name`; otherwise
+ * the closest match. Cached per server instance.
+ */
+let artistColumnCache: string | null = null;
+export class ArtistColumnMissing extends Error {}
+
+async function artistColumn(): Promise<string> {
+  if (artistColumnCache) return artistColumnCache;
+  const [cols] = await getPool().query<any[]>(
+    `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [TABLE]
+  );
+  const names: string[] = cols.map((c) => String(c.name ?? c.COLUMN_NAME));
+  const find = (re: RegExp) => names.find((n) => re.test(n));
+  const col =
+    find(/^artist_?name$/i) ??
+    find(/^(artists?|performers?|performer_?name|band_?name|act_?name|artist_?names)$/i) ??
+    find(/artist|performer/i);
+  if (!col) {
+    throw new ArtistColumnMissing(
+      `No artist name column found in ${TABLE}. Its columns are: ${names.join(", ")}`
+    );
+  }
+  artistColumnCache = col;
+  return col;
+}
+
 /** "live_band" → "Live band" */
 function prettyLabel(v: unknown): string | null {
   if (typeof v !== "string" || !v.trim()) return null;
@@ -52,14 +80,15 @@ export async function searchScrapedMusicians(opts: {
   const limit = Math.min(100, Math.max(1, opts.limit ?? 24));
   const offset = Math.max(0, opts.offset ?? 0);
 
+  const A = `\`${await artistColumn()}\``;
   const where: string[] = [
     `source IN (${MUSIC_SOURCES.map(() => "?").join(", ")})`,
-    "artist_name IS NOT NULL",
-    "TRIM(artist_name) <> ''",
+    `${A} IS NOT NULL`,
+    `TRIM(${A}) <> ''`,
   ];
   const params: (string | number)[] = [...MUSIC_SOURCES];
   if (opts.q) {
-    where.push("artist_name LIKE ?");
+    where.push(`${A} LIKE ?`);
     params.push(`%${opts.q}%`);
   }
   if (opts.city) {
@@ -74,12 +103,12 @@ export async function searchScrapedMusicians(opts: {
   const pool = getPool();
 
   const [countRows] = await pool.query<any[]>(
-    `SELECT COUNT(DISTINCT LOWER(TRIM(artist_name))) AS total FROM \`${TABLE}\` WHERE ${whereSql}`,
+    `SELECT COUNT(DISTINCT LOWER(TRIM(${A}))) AS total FROM \`${TABLE}\` WHERE ${whereSql}`,
     params
   );
   const [rows] = await pool.query<any[]>(
     `SELECT MIN(id) AS id,
-            MIN(TRIM(artist_name)) AS name,
+            MIN(TRIM(${A})) AS name,
             MAX(city) AS city,
             MAX(state) AS state,
             MAX(COALESCE(experience_category, business_type)) AS category,
@@ -89,7 +118,7 @@ export async function searchScrapedMusicians(opts: {
             MIN(source) AS source
        FROM \`${TABLE}\`
       WHERE ${whereSql}
-      GROUP BY LOWER(TRIM(artist_name))
+      GROUP BY LOWER(TRIM(${A}))
       ORDER BY name ASC
       LIMIT ${limit} OFFSET ${offset}`,
     params
