@@ -12,6 +12,11 @@ type Artist = {
   samples: { id: string; title: string; url: string }[];
 };
 
+type Listed = {
+  sourceArtistId: string; name: string; city: string | null; state: string | null; category: string | null;
+  description: string | null; imageUrl: string | null; url: string | null; source: string;
+};
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function MusiciansPage() {
@@ -23,14 +28,35 @@ export default function MusiciansPage() {
   const [req, setReq] = useState({ date: "", startTime: "20:00", endTime: "", setLength: "", offeredFee: "", message: "" });
   const [busy, setBusy] = useState(false);
 
+  // Musicians from the ConnectLive database (scraped) who haven't joined the portal yet
+  const [listed, setListed] = useState<Listed[] | null>(null);
+  const [listedTotal, setListedTotal] = useState(0);
+  const [listedPage, setListedPage] = useState(1);
+  const [listedError, setListedError] = useState("");
+
+  const loadListed = useCallback(async (f = filters, page = 1) => {
+    if (page === 1) setListed(null);
+    setListedError("");
+    const params = new URLSearchParams({ page: String(page) });
+    if (f.q) params.set("q", f.q);
+    if (f.city) params.set("city", f.city);
+    const res = await fetch(`/api/musicians/listed?${params}`);
+    const d = await res.json();
+    if (!res.ok) { setListedError(d.error || "Couldn't load musicians."); setListed((x) => x ?? []); return; }
+    setListedTotal(d.total);
+    setListedPage(page);
+    setListed((x) => (page === 1 ? d.musicians : [...(x ?? []), ...d.musicians]));
+  }, [filters]);
+
   const search = useCallback(async (f = filters) => {
     setArtists(null);
+    loadListed(f, 1);
     const params = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
     const res = await fetch(`/api/musicians?${params}`);
     const d = await res.json();
     if (!res.ok) { setError(d.error || "Search failed."); setArtists([]); return; }
     setArtists(d);
-  }, [filters]);
+  }, [filters, loadListed]);
 
   useEffect(() => { search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -61,7 +87,7 @@ export default function MusiciansPage() {
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
-      <PageHeader title="Find musicians" subtitle="Listen to samples, then send a booking request. The musician accepts, declines or suggests different terms." />
+      <PageHeader title="Find musicians" subtitle="Musicians on the portal can be booked here: listen to samples, then send a request. The musician accepts, declines or suggests different terms." />
       {sent && <Alert kind="success">{sent}</Alert>}
       {error && !booking && <Alert kind="error">{error}</Alert>}
 
@@ -131,6 +157,60 @@ export default function MusiciansPage() {
           ))}
         </div>
       )}
+
+      {/* Musicians found by ConnectLive's music sources who haven't joined the portal */}
+      <div className="mt-10">
+        <h2 className="text-lg font-semibold" style={{ color: "var(--fg)" }}>
+          More musicians in ConnectLive{listed && listedTotal > 0 ? ` (${listedTotal.toLocaleString()})` : ""}
+        </h2>
+        <p className="text-sm mt-1 mb-4" style={{ color: "var(--muted)" }}>
+          Local acts listed in the ConnectLive app that haven&apos;t joined the partner portal yet. You can book them here once they sign up.
+          {(filters.genre || filters.date || filters.maxFee) && " Genre, date and budget filters don't apply to this list."}
+        </p>
+        {listedError && <Alert kind="error">{listedError}</Alert>}
+        {listed === null ? <Spinner /> : listed.length === 0 ? (
+          !listedError && <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No listed musicians match{filters.q || filters.city ? " that name or city" : ""}.</p></Card>
+        ) : (
+          <>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {listed.map((m) => (
+                <div key={m.sourceArtistId} className="rounded-2xl border p-4 flex gap-3" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+                  {m.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={m.imageUrl} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-14 h-14 rounded-xl flex-shrink-0 flex items-center justify-center bg-purple-50 text-purple-600 font-semibold text-lg">
+                      {m.name.slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate" style={{ color: "var(--fg)" }} title={m.name}>{m.name}</p>
+                    <p className="text-xs truncate" style={{ color: "var(--muted)" }}>
+                      {[m.category, [m.city, m.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "Location unknown"}
+                    </p>
+                    {m.description && <p className="text-xs mt-1 line-clamp-2" style={{ color: "var(--fg)" }}>{m.description}</p>}
+                    <div className="flex items-center gap-3 mt-2">
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Not on the portal yet</span>
+                      {m.url && (
+                        <a href={m.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-purple-600 hover:underline">
+                          Listing <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {listed.length < listedTotal && (
+              <div className="mt-4 text-center">
+                <button onClick={() => loadListed(filters, listedPage + 1)} className="text-sm font-semibold text-purple-600 hover:text-purple-700">
+                  Show more ({(listedTotal - listed.length).toLocaleString()} more)
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {booking && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setBooking(null)}>
