@@ -173,14 +173,7 @@ export default function MusiciansPage() {
         ) : (
           <>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {listed.map((m) => (
-                <div key={m.sourceArtistId} className="rounded-2xl border p-4" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-                  <p className="font-semibold truncate" style={{ color: "var(--fg)" }} title={m.name}>{m.name}</p>
-                  <p className="text-sm truncate mt-0.5" style={{ color: "var(--muted)" }}>
-                    {[m.city, m.state].filter(Boolean).join(", ") || "City unknown"}
-                  </p>
-                </div>
-              ))}
+              {listed.map((m) => <ListedCard key={m.sourceArtistId} m={m} />)}
             </div>
             {listed.length < listedTotal && (
               <div className="mt-4 text-center">
@@ -214,6 +207,52 @@ export default function MusiciansPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Gradient tiles for musicians without a photo, picked from the name so each act keeps its colour.
+const TILE_GRADIENTS = [
+  "from-purple-500 to-fuchsia-500",
+  "from-indigo-500 to-purple-500",
+  "from-fuchsia-500 to-pink-500",
+  "from-violet-500 to-indigo-400",
+  "from-pink-500 to-orange-400",
+  "from-sky-500 to-indigo-500",
+];
+
+function initials(name: string) {
+  const words = name.replace(/[^\p{L}\p{N}\s&]/gu, " ").split(/\s+/).filter((w) => w && w !== "&" && !/^(the|and|of)$/i.test(w));
+  return (words.slice(0, 2).map((w) => w[0]).join("") || name.slice(0, 1)).toUpperCase();
+}
+
+function ListedCard({ m }: { m: Listed }) {
+  const [imgOk, setImgOk] = useState(Boolean(m.imageUrl));
+  const gradient = TILE_GRADIENTS[[...m.name].reduce((a, c) => a + c.charCodeAt(0), 0) % TILE_GRADIENTS.length];
+  return (
+    <div className="rounded-2xl border overflow-hidden shadow-sm" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+      <div className="aspect-[4/3] w-full relative">
+        {imgOk && m.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={m.imageUrl}
+            alt={m.name}
+            loading="lazy"
+            onError={() => setImgOk(false)}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        ) : (
+          <div className={`absolute inset-0 bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+            <span className="text-3xl font-bold text-white/90 tracking-wide">{initials(m.name)}</span>
+          </div>
+        )}
+      </div>
+      <div className="px-4 py-3">
+        <p className="font-semibold truncate" style={{ color: "var(--fg)" }} title={m.name}>{m.name}</p>
+        <p className="text-sm truncate mt-0.5" style={{ color: "var(--muted)" }}>
+          {[m.city, m.state].filter(Boolean).join(", ") || "City unknown"}
+        </p>
+      </div>
     </div>
   );
 }
