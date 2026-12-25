@@ -6,7 +6,7 @@ import { getPool, cleanScrapedDescription } from "@/lib/mysql-sync";
  * They live in the same table as venues, marked by `source`. Settings (Vercel):
  *   MYSQL_MUSIC_SOURCES        comma-separated, default "local_music,osm_music,overture_music"
  *   MYSQL_VENUE_TABLE_PROD     table to read (falls back to MYSQL_VENUE_TABLE)
- * The musician's name is read from `event_title`, the same column that holds a venue's name.
+ * Only rows with an `artist_name` are shown, and that column is the musician's name.
  */
 export const MUSIC_SOURCES = (process.env.MYSQL_MUSIC_SOURCES ?? "local_music,osm_music,overture_music")
   .split(",")
@@ -17,6 +17,13 @@ const TABLE = (() => {
   const t = process.env.MYSQL_VENUE_TABLE_PROD ?? process.env.MYSQL_VENUE_TABLE ?? "tbl_venues_near_you_staging";
   return /^[A-Za-z0-9_]+$/.test(t) ? t : "tbl_venues_near_you_staging";
 })();
+
+/** "live_band" → "Live band" */
+function prettyLabel(v: unknown): string | null {
+  if (typeof v !== "string" || !v.trim()) return null;
+  const t = v.trim().replace(/[_-]+/g, " ").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
 
 export type ScrapedMusician = {
   sourceArtistId: string;
@@ -31,8 +38,8 @@ export type ScrapedMusician = {
 };
 
 /**
- * Search scraped musicians by name and/or city. Rows with the same name are
- * merged into one musician (the engine may list an act once per show).
+ * Search scraped musicians by artist name and/or city. Rows with the same
+ * artist name are merged into one musician (the engine may list an act once per show).
  */
 export async function searchScrapedMusicians(opts: {
   q?: string;
@@ -47,12 +54,12 @@ export async function searchScrapedMusicians(opts: {
 
   const where: string[] = [
     `source IN (${MUSIC_SOURCES.map(() => "?").join(", ")})`,
-    "event_title IS NOT NULL",
-    "TRIM(event_title) <> ''",
+    "artist_name IS NOT NULL",
+    "TRIM(artist_name) <> ''",
   ];
   const params: (string | number)[] = [...MUSIC_SOURCES];
   if (opts.q) {
-    where.push("event_title LIKE ?");
+    where.push("artist_name LIKE ?");
     params.push(`%${opts.q}%`);
   }
   if (opts.city) {
@@ -67,12 +74,12 @@ export async function searchScrapedMusicians(opts: {
   const pool = getPool();
 
   const [countRows] = await pool.query<any[]>(
-    `SELECT COUNT(DISTINCT LOWER(TRIM(event_title))) AS total FROM \`${TABLE}\` WHERE ${whereSql}`,
+    `SELECT COUNT(DISTINCT LOWER(TRIM(artist_name))) AS total FROM \`${TABLE}\` WHERE ${whereSql}`,
     params
   );
   const [rows] = await pool.query<any[]>(
     `SELECT MIN(id) AS id,
-            MIN(TRIM(event_title)) AS name,
+            MIN(TRIM(artist_name)) AS name,
             MAX(city) AS city,
             MAX(state) AS state,
             MAX(COALESCE(experience_category, business_type)) AS category,
@@ -82,7 +89,7 @@ export async function searchScrapedMusicians(opts: {
             MIN(source) AS source
        FROM \`${TABLE}\`
       WHERE ${whereSql}
-      GROUP BY LOWER(TRIM(event_title))
+      GROUP BY LOWER(TRIM(artist_name))
       ORDER BY name ASC
       LIMIT ${limit} OFFSET ${offset}`,
     params
@@ -95,7 +102,7 @@ export async function searchScrapedMusicians(opts: {
       name: String(r.name),
       city: r.city ?? null,
       state: r.state ?? null,
-      category: r.category ?? null,
+      category: prettyLabel(r.category),
       description: cleanScrapedDescription(r.description),
       imageUrl: r.imageUrl ?? null,
       url: r.url ?? null,
