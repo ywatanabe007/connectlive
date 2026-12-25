@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone } from "lucide-react";
+import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone, Clock, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { MUSIC_GENRES } from "@/lib/constants";
-import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee } from "@/components/ui";
+import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
 
 type Artist = {
   id: string; name: string; bio: string | null; genres: string[]; city: string | null; state: string | null;
   travelRadiusMiles: number | null; groupSize: string | null; setLengths: string | null; feeMin: number | null; feeMax: number | null;
   imageUrl: string | null; spotifyUrl: string | null; youtubeUrl: string | null; instagramUrl: string | null; websiteUrl: string | null;
   samples: { id: string; title: string; url: string }[];
+  bookings?: { id: string; status: "PENDING" | "COUNTERED"; date: string }[];
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -55,6 +56,9 @@ export default function MusiciansPage() {
     const d = await res.json();
     if (res.ok) {
       setSent(`Request sent to ${booking.name}. You'll get an email when they reply, and you can track it under Bookings.`);
+      // Show the waiting state on this performer's card right away.
+      const sentTo = booking.id;
+      setArtists((list) => list?.map((a) => (a.id === sentTo ? { ...a, bookings: [{ id: d.id, status: "PENDING", date: d.date ?? req.date }] } : a)) ?? list);
       setBooking(null);
     } else setError(d.error || "Couldn't send the request.");
     setBusy(false);
@@ -125,7 +129,17 @@ export default function MusiciansPage() {
                     .map(([label, u]) => <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>)}
                 </div>
                 <div className="mt-auto pt-4">
-                  <button onClick={() => openRequest(a)} className={`${primaryBtn} w-full`}><Send className="w-4 h-4" /> Request booking</button>
+                  {a.bookings?.[0]?.status === "PENDING" ? (
+                    <Link href="/bookings" className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+                      <Clock className="w-4 h-4" /> Waiting for performer&apos;s response · {fmtDate(a.bookings[0].date).replace(/, \d{4}$/, "")}
+                    </Link>
+                  ) : a.bookings?.[0]?.status === "COUNTERED" ? (
+                    <Link href="/bookings" className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors">
+                      <MessageSquare className="w-4 h-4" /> Counter offer · review in Bookings
+                    </Link>
+                  ) : (
+                    <button onClick={() => openRequest(a)} className={`${primaryBtn} w-full`}><Send className="w-4 h-4" /> Request booking</button>
+                  )}
                 </div>
               </div>
             </section>

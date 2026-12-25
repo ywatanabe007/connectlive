@@ -34,7 +34,16 @@ export async function GET(req: Request) {
 
   const artists = await db.artist.findMany({
     where,
-    include: { samples: { orderBy: { createdAt: "asc" }, take: 3 } },
+    include: {
+      samples: { orderBy: { createdAt: "asc" }, take: 3 },
+      // This venue's open request with each musician, so the page can show its status.
+      bookings: {
+        where: { venueId: r.venue.id, status: { in: ["PENDING", "COUNTERED"] } },
+        select: { id: true, status: true, date: true },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
     orderBy: [{ updatedAt: "desc" }],
     take: 60,
   });
