@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Save, Upload, X } from "lucide-react";
 import { MUSIC_GENRES, GROUP_SIZES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn } from "@/components/ui";
+import { shrinkImage } from "@/lib/shrink-image";
 
 type Profile = {
   name: string;
@@ -72,13 +73,24 @@ export default function ArtistProfilePage() {
   async function uploadPhoto(file: File) {
     setUploading(true);
     setError("");
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (res.ok) set("imageUrl", data.url);
-    else setError(data.error || "Upload failed.");
-    setUploading(false);
+    try {
+      let photo: Blob;
+      try {
+        photo = await shrinkImage(file);
+      } catch {
+        throw new Error("We couldn't read that photo. Please use a JPEG or PNG (iPhone HEIC photos may need converting).");
+      }
+      const fd = new FormData();
+      fd.append("file", photo, "performer-photo.jpg");
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Upload failed (error ${res.status}). Please try again.`);
+      set("imageUrl", data.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -140,7 +152,7 @@ export default function ArtistProfilePage() {
               ) : (
                 <label className="flex flex-col items-center justify-center gap-2 h-32 rounded-xl border-2 border-dashed cursor-pointer hover:border-purple-400 transition-colors" style={{ borderColor: "var(--border)" }}>
                   <Upload className="w-5 h-5" style={{ color: "var(--muted)" }} />
-                  <span className="text-sm" style={{ color: "var(--muted)" }}>{uploading ? "Uploading…" : "Upload a photo (JPG or PNG, up to 5 MB)"}</span>
+                  <span className="text-sm" style={{ color: "var(--muted)" }}>{uploading ? "Uploading…" : "Upload a photo (JPG or PNG)"}</span>
                   <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
                 </label>
               )}
