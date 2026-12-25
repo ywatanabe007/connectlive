@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, MapPin, Users, Send, X, ExternalLink, Music } from "lucide-react";
+import { Search, MapPin, Users, Send, X, ExternalLink, Music, Headphones, Guitar, MicVocal, Piano, Disc3, Sun, Star, Flame, Drum } from "lucide-react";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee } from "@/components/ui";
 
@@ -15,6 +15,7 @@ type Artist = {
 type Listed = {
   sourceArtistId: string; name: string; city: string | null; state: string | null; category: string | null;
   description: string | null; imageUrl: string | null; url: string | null; source: string;
+  genre: keyof typeof GENRE_STYLE;
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -211,34 +212,38 @@ export default function MusiciansPage() {
   );
 }
 
-// Tiles for musicians without a photo: a music note on a gradient picked from the name.
-const TILE_GRADIENTS = [
-  "from-purple-500 to-fuchsia-500",
-  "from-indigo-500 to-purple-500",
-  "from-fuchsia-500 to-pink-500",
-  "from-violet-500 to-indigo-400",
-  "from-pink-500 to-orange-400",
-  "from-sky-500 to-indigo-500",
-];
+// Each style of act gets its own colours, icon and label, so the grid is easy to scan without photos.
+const GENRE_STYLE = {
+  dj:        { label: "DJ / Electronic",  Icon: Headphones, tile: "from-sky-500 to-indigo-600",     chip: "bg-sky-50 text-sky-700" },
+  latin:     { label: "Latin",            Icon: Flame,      tile: "from-orange-500 to-rose-500",    chip: "bg-orange-50 text-orange-700" },
+  jazz:      { label: "Jazz & Blues",     Icon: Piano,      tile: "from-indigo-700 to-blue-500",    chip: "bg-indigo-50 text-indigo-700" },
+  funk:      { label: "Funk & Soul",      Icon: Disc3,      tile: "from-fuchsia-500 to-amber-400",  chip: "bg-fuchsia-50 text-fuchsia-700" },
+  country:   { label: "Country & Folk",   Icon: Guitar,     tile: "from-amber-500 to-orange-600",   chip: "bg-amber-50 text-amber-800" },
+  hiphop:    { label: "Hip-Hop",          Icon: MicVocal,   tile: "from-zinc-700 to-violet-600",    chip: "bg-violet-50 text-violet-700" },
+  reggae:    { label: "Reggae & Island",  Icon: Sun,        tile: "from-emerald-500 to-yellow-400", chip: "bg-emerald-50 text-emerald-700" },
+  classical: { label: "Classical",        Icon: Music,      tile: "from-slate-600 to-slate-400",    chip: "bg-slate-100 text-slate-700" },
+  tribute:   { label: "Tribute & Covers", Icon: Star,       tile: "from-pink-500 to-purple-600",    chip: "bg-pink-50 text-pink-700" },
+  rock:      { label: "Rock",             Icon: Drum,       tile: "from-red-600 to-zinc-800",       chip: "bg-red-50 text-red-700" },
+  live:      { label: "Live music",       Icon: Music,      tile: "from-purple-500 to-fuchsia-500", chip: "bg-purple-50 text-purple-700" },
+} as const;
 
 function ListedCard({ m }: { m: Listed }) {
   const [imgOk, setImgOk] = useState(Boolean(m.imageUrl));
-  const gradient = TILE_GRADIENTS[[...m.name].reduce((a, c) => a + c.charCodeAt(0), 0) % TILE_GRADIENTS.length];
+  const style = GENRE_STYLE[m.genre] ?? GENRE_STYLE.live;
+  const { Icon } = style;
   return (
-    <div className="rounded-2xl border overflow-hidden shadow-sm" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-      <div className="aspect-[4/3] w-full relative">
+    <div className="rounded-2xl border overflow-hidden shadow-sm hover:shadow-md transition-shadow" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+      <div className="h-28 w-full relative">
         {imgOk && m.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={m.imageUrl}
-            alt={m.name}
-            loading="lazy"
-            onError={() => setImgOk(false)}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
+          <img src={m.imageUrl} alt={m.name} loading="lazy" onError={() => setImgOk(false)} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
-          <div className={`absolute inset-0 bg-gradient-to-br ${gradient} flex items-center justify-center`}>
-            <Music className="w-10 h-10 text-white/80" aria-hidden="true" />
+          <div className={`absolute inset-0 bg-gradient-to-br ${style.tile} overflow-hidden`}>
+            {/* large faint icon as texture, small crisp icon as the badge */}
+            <Icon className="absolute -right-4 -bottom-6 w-32 h-32 text-white/15" aria-hidden="true" />
+            <div className="absolute left-4 top-4 w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+              <Icon className="w-5 h-5 text-white" aria-hidden="true" />
+            </div>
           </div>
         )}
       </div>
@@ -247,6 +252,7 @@ function ListedCard({ m }: { m: Listed }) {
         <p className="text-sm truncate mt-0.5" style={{ color: "var(--muted)" }}>
           {[m.city, m.state].filter(Boolean).join(", ") || "City unknown"}
         </p>
+        <span className={`inline-block mt-2 text-[11px] font-medium px-2 py-0.5 rounded-full ${style.chip}`}>{style.label}</span>
       </div>
     </div>
   );

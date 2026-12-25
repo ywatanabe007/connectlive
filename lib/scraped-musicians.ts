@@ -57,6 +57,32 @@ function prettyLabel(v: unknown): string | null {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/**
+ * Style of act, guessed from the listing's title, description and category.
+ * First match wins, so more specific styles come first.
+ */
+export const GENRE_KEYS = ["dj", "latin", "jazz", "funk", "country", "hiphop", "reggae", "classical", "tribute", "rock", "live"] as const;
+export type GenreKey = (typeof GENRE_KEYS)[number];
+
+const GENRE_RULES: [GenreKey, RegExp][] = [
+  ["dj", /\bdj\b|dj set|turntabl|\bedm\b|electronic|techno|\bhouse music|\brave\b/i],
+  ["latin", /mariachi|latin|salsa|cumbia|banda\b|reggaet|bachata|flamenco|tejano|norte[nñ]o/i],
+  ["jazz", /jazz|blues|swing|big band|bossa/i],
+  ["funk", /disco|funk|\bsoul\b|motown|r&b|rhythm and blues/i],
+  ["country", /country|bluegrass|\bfolk|americana|acoustic|singer.songwriter|honky/i],
+  ["hiphop", /hip.?hop|\brap\b|\bmc\b/i],
+  ["reggae", /reggae|\bska\b|dub\b|island music|hawaiian/i],
+  ["classical", /classical|symphon|orchestra|string quartet|opera|chamber music/i],
+  ["tribute", /tribute|cover band|\bcovers\b|experience\b/i],
+  ["rock", /rock|punk|metal|grunge|indie|alternative/i],
+];
+
+function detectGenre(...texts: (string | null | undefined)[]): GenreKey {
+  const t = texts.filter(Boolean).join(" ");
+  for (const [key, re] of GENRE_RULES) if (re.test(t)) return key;
+  return "live";
+}
+
 export type ScrapedMusician = {
   sourceArtistId: string;
   name: string;
@@ -67,6 +93,7 @@ export type ScrapedMusician = {
   imageUrl: string | null;
   url: string | null;
   source: string;
+  genre: GenreKey;
 };
 
 /**
@@ -124,6 +151,7 @@ export async function searchScrapedMusicians(opts: {
   const [rows] = await pool.query<any[]>(
     `SELECT MIN(id) AS id,
             MIN(${A}) AS name,
+            MAX(event_title) AS title,
             MAX(city) AS city,
             MAX(state) AS state,
             MAX(COALESCE(experience_category, business_type)) AS category,
@@ -151,6 +179,7 @@ export async function searchScrapedMusicians(opts: {
       imageUrl: r.imageUrl ?? null,
       url: r.url ?? null,
       source: String(r.source),
+      genre: detectGenre(r.name, r.title, r.description, r.category),
     })),
   };
 }
