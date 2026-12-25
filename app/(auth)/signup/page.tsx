@@ -43,7 +43,7 @@ function SignupForm() {
 
   async function handleArtistSearch() {
     if (artistName.trim().length < 2) {
-      setArtistSearchMsg("Enter your artist or band name first.");
+      setArtistSearchMsg("Enter your performer or act name first.");
       return;
     }
     setArtistSearching(true);
@@ -108,7 +108,7 @@ function SignupForm() {
       return;
     }
     if (isMusician && !artistName.trim()) {
-      setError("Please enter your artist or band name.");
+      setError("Please enter your performer or act name.");
       setLoading(false);
       return;
     }
@@ -199,7 +199,7 @@ function SignupForm() {
               <div className="grid grid-cols-2 gap-2">
                 {([
                   { value: "VENUE", label: "Venue", sub: "Restaurant, bar, music venue…", Icon: Building2 },
-                  { value: "MUSICIAN", label: "Musician", sub: "Solo artist, band or DJ", Icon: Music },
+                  { value: "MUSICIAN", label: "Performer", sub: "Musician, band, DJ or other act", Icon: Music },
                 ] as const).map(({ value, label, sub, Icon }) => {
                   const active = partnerType === value;
                   return (
@@ -269,7 +269,7 @@ function SignupForm() {
             {isMusician && (
               <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5" style={{ color: "var(--fg)" }}>Artist or band name</label>
+                  <label className="block text-sm font-semibold mb-1.5" style={{ color: "var(--fg)" }}>Performer or act name</label>
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -459,7 +459,7 @@ function SignupForm() {
               {loading
                 ? !isMusician && selectedVenue ? "Creating & claiming venue…" : "Creating account…"
                 : isMusician
-                  ? "Create musician account"
+                  ? "Create performer account"
                   : selectedVenue ? "Create account & claim venue" : "Create free account"}
             </button>
           </form>
