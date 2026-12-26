@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { Trash2, Upload } from "lucide-react";
-import { MUSIC_GENRES, MAX_SAMPLES_PER_ARTIST, MAX_SAMPLE_BYTES } from "@/lib/constants";
+import { MUSIC_GENRES, MAX_SAMPLES_PER_ARTIST, MAX_SAMPLE_BYTES, SAMPLE_EXTENSIONS } from "@/lib/constants";
+
+const EXT_TYPES: Record<string, string> = {
+  mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", aif: "audio/aiff", aiff: "audio/aiff",
+  flac: "audio/flac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm", mp4: "audio/mp4",
+};
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn } from "@/components/ui";
 
 type Sample = { id: string; title: string; genre: string | null; url: string };
@@ -31,16 +36,21 @@ export default function SamplesPage() {
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!file || !title.trim()) return setError("Add a title and choose an audio file.");
-    if (!file.type.startsWith("audio/")) return setError("Choose an audio file (MP3, WAV or M4A).");
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const looksLikeAudio = file.type.startsWith("audio/") || SAMPLE_EXTENSIONS.includes(ext);
+    if (!looksLikeAudio) return setError("Choose an audio file (MP3, WAV, M4A, AIFF or FLAC).");
     if (file.size > MAX_SAMPLE_BYTES) return setError(`Files must be under ${MAX_SAMPLE_BYTES / 1024 / 1024} MB. Trim it to a short clip.`);
 
     setBusy(true);
     setError("");
     setProgress(0);
     try {
-      const ext = file.name.split(".").pop()?.toLowerCase() ?? "mp3";
-      const blob = await upload(`samples/${Date.now()}.${ext}`, file, {
+      // Some browsers report no type (or an odd one) for audio files, which the
+      // upload service then rejects. Fall back to a type based on the extension.
+      const contentType = file.type.startsWith("audio/") ? file.type : (EXT_TYPES[ext] ?? "audio/mpeg");
+      const blob = await upload(`samples/${Date.now()}.${ext || "mp3"}`, file, {
         access: "public",
+        contentType,
         handleUploadUrl: "/api/artist/samples/upload",
         onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)),
       });
@@ -57,7 +67,8 @@ export default function SamplesPage() {
       setFile(null);
       setFileKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed. Please try again.");
+      console.error("Sample upload failed", err);
+      setError(err instanceof Error && err.message ? `Upload failed: ${err.message}` : "Upload failed. Please try again.");
     }
     setBusy(false);
   }
@@ -114,7 +125,7 @@ export default function SamplesPage() {
             </div>
             <div>
               <Label>Audio file *</Label>
-              <input key={fileKey} type="file" accept="audio/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" style={{ color: "var(--fg)" }} />
+              <input key={fileKey} type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" style={{ color: "var(--fg)" }} />
             </div>
             <p className="text-xs" style={{ color: "var(--muted)" }}>
               Only upload music you own or have the rights to share, as you agreed when you signed up.

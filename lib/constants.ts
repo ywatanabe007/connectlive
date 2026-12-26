@@ -288,4 +288,6 @@ export const GROUP_SIZES = ["Solo", "Duo", "Trio", "Band (4+)", "DJ"] as const;
 /** Upload limits for music samples. */
 export const MAX_SAMPLES_PER_ARTIST = 5;
 export const MAX_SAMPLE_BYTES = 10 * 1024 * 1024; // 10 MB ≈ a few minutes of MP3
-export const SAMPLE_CONTENT_TYPES = ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/mp4", "audio/x-m4a", "audio/aac"];
+// Any audio type, plus the video/mp4 type some browsers give .m4a files.
+export const SAMPLE_CONTENT_TYPES = ["audio/*", "video/mp4"];
+export const SAMPLE_EXTENSIONS = ["mp3", "wav", "m4a", "aac", "aif", "aiff", "flac", "ogg", "oga", "opus", "webm", "mp4"];
