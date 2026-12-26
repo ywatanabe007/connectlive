@@ -36,12 +36,19 @@ export async function GET(req: Request) {
     where,
     include: {
       samples: { orderBy: { createdAt: "asc" }, take: 3 },
-      // This venue's open request with each musician, so the page can show its status.
+      // This venue's open requests and upcoming confirmed bookings with each musician,
+      // so the page can show their status on the button.
       bookings: {
-        where: { venueId: r.venue.id, status: { in: ["PENDING", "COUNTERED"] } },
+        where: {
+          venueId: r.venue.id,
+          OR: [
+            { status: { in: ["PENDING", "COUNTERED"] } },
+            { status: "CONFIRMED", date: { gte: new Date(new Date().toISOString().slice(0, 10)) } },
+          ],
+        },
         select: { id: true, status: true, date: true },
-        orderBy: { createdAt: "desc" },
-        take: 1,
+        orderBy: { date: "asc" },
+        take: 5,
       },
     },
     orderBy: [{ updatedAt: "desc" }],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone, Clock, MessageSquare } from "lucide-react";
+import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone, Clock, MessageSquare, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
@@ -11,7 +11,7 @@ type Artist = {
   travelRadiusMiles: number | null; groupSize: string | null; setLengths: string | null; feeMin: number | null; feeMax: number | null;
   imageUrl: string | null; spotifyUrl: string | null; youtubeUrl: string | null; instagramUrl: string | null; websiteUrl: string | null;
   samples: { id: string; title: string; url: string }[];
-  bookings?: { id: string; status: "PENDING" | "COUNTERED"; date: string }[];
+  bookings?: { id: string; status: "PENDING" | "COUNTERED" | "CONFIRMED"; date: string }[];
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -58,7 +58,7 @@ export default function MusiciansPage() {
       setSent(`Request sent to ${booking.name}. You'll get an email when they reply, and you can track it under Bookings.`);
       // Show the waiting state on this performer's card right away.
       const sentTo = booking.id;
-      setArtists((list) => list?.map((a) => (a.id === sentTo ? { ...a, bookings: [{ id: d.id, status: "PENDING", date: d.date ?? req.date }] } : a)) ?? list);
+      setArtists((list) => list?.map((a) => (a.id === sentTo ? { ...a, bookings: [{ id: d.id, status: "PENDING", date: d.date ?? req.date }, ...(a.bookings ?? [])] } : a)) ?? list);
       setBooking(null);
     } else setError(d.error || "Couldn't send the request.");
     setBusy(false);
@@ -129,17 +129,7 @@ export default function MusiciansPage() {
                     .map(([label, u]) => <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>)}
                 </div>
                 <div className="mt-auto pt-4">
-                  {a.bookings?.[0]?.status === "PENDING" ? (
-                    <Link href="/bookings" className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
-                      <Clock className="w-4 h-4" /> Waiting for performer&apos;s response · {fmtDate(a.bookings[0].date).replace(/, \d{4}$/, "")}
-                    </Link>
-                  ) : a.bookings?.[0]?.status === "COUNTERED" ? (
-                    <Link href="/bookings" className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors">
-                      <MessageSquare className="w-4 h-4" /> Counter offer · review in Bookings
-                    </Link>
-                  ) : (
-                    <button onClick={() => openRequest(a)} className={`${primaryBtn} w-full`}><Send className="w-4 h-4" /> Request booking</button>
-                  )}
+                  <BookingButton a={a} onRequest={() => openRequest(a)} />
                 </div>
               </div>
             </section>
@@ -180,5 +170,45 @@ export default function MusiciansPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The card's button reflects where things stand with this performer: waiting, counter offer, booked, or free to request. */
+function BookingButton({ a, onRequest }: { a: Artist; onRequest: () => void }) {
+  const list = a.bookings ?? [];
+  const pending = list.find((b) => b.status === "PENDING");
+  const countered = list.find((b) => b.status === "COUNTERED");
+  const booked = list.find((b) => b.status === "CONFIRMED");
+  const day = (d: string) => fmtDate(d).replace(/, \d{4}$/, "");
+  const pill = "w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-colors";
+
+  if (countered) {
+    return (
+      <Link href="/bookings" className={`${pill} bg-amber-100 text-amber-800 hover:bg-amber-200`}>
+        <MessageSquare className="w-4 h-4" /> Counter offer · review in Bookings
+      </Link>
+    );
+  }
+  if (pending) {
+    return (
+      <Link href="/bookings" className={`${pill} bg-gray-100 text-gray-600 hover:bg-gray-200`}>
+        <Clock className="w-4 h-4" /> Waiting for performer&apos;s response · {day(pending.date)}
+      </Link>
+    );
+  }
+  if (booked) {
+    return (
+      <div className="space-y-1.5">
+        <Link href="/bookings" className={`${pill} bg-emerald-100 text-emerald-800 hover:bg-emerald-200`}>
+          <CheckCircle2 className="w-4 h-4" /> Booked · {day(booked.date)}
+        </Link>
+        <button onClick={onRequest} className="w-full text-xs font-semibold text-purple-600 hover:text-purple-700">
+          Request another date
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button onClick={onRequest} className={`${primaryBtn} w-full`}><Send className="w-4 h-4" /> Request booking</button>
   );
 }
