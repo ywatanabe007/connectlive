@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
-import { Trash2, Upload } from "lucide-react";
+import { Trash2, Upload, Music } from "lucide-react";
 import { MUSIC_GENRES, MAX_SAMPLES_PER_ARTIST, MAX_SAMPLE_BYTES, SAMPLE_EXTENSIONS } from "@/lib/constants";
 
 const EXT_TYPES: Record<string, string> = {
@@ -87,8 +87,6 @@ export default function SamplesPage() {
         title="Music samples"
         subtitle={`Short clips venues can play before booking you. Up to ${MAX_SAMPLES_PER_ARTIST} samples, ${MAX_SAMPLE_BYTES / 1024 / 1024} MB each.`}
       />
-      {error && <Alert kind="error">{error}</Alert>}
-
       {samples.length === 0 ? (
         <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No samples yet. Venues are much more likely to book an act they can hear, so add your best 1–3 minutes first.</p></Card>
       ) : (
@@ -125,11 +123,48 @@ export default function SamplesPage() {
             </div>
             <div>
               <Label>Audio file *</Label>
-              <input key={fileKey} type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" style={{ color: "var(--fg)" }} />
+              {/* The browser's own "Choose file" control was easy to miss, so the
+                  real input is hidden and this large box opens the file picker. */}
+              <label
+                className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer hover:border-purple-400 hover:bg-purple-50/40 transition-colors"
+                style={{ borderColor: file ? "#a855f7" : "var(--border)" }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) { setFile(f); setError(""); } }}
+              >
+                <input
+                  key={fileKey}
+                  type="file"
+                  accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac"
+                  className="sr-only"
+                  onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(""); }}
+                />
+                <Music className="w-7 h-7 text-purple-500" />
+                {file ? (
+                  <>
+                    <span className="text-sm font-semibold" style={{ color: "var(--fg)" }}>{file.name}</span>
+                    <span className="text-xs" style={{ color: "var(--muted)" }}>{(file.size / 1024 / 1024).toFixed(1)} MB · click to choose a different file</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-purple-700 bg-purple-100">
+                      <Upload className="w-4 h-4" /> Choose audio file
+                    </span>
+                    <span className="text-xs" style={{ color: "var(--muted)" }}>or drag it here · MP3, WAV, M4A, AIFF or FLAC, up to {MAX_SAMPLE_BYTES / 1024 / 1024} MB</span>
+                  </>
+                )}
+              </label>
             </div>
             <p className="text-xs" style={{ color: "var(--muted)" }}>
               Only upload music you own or have the rights to share, as you agreed when you signed up.
             </p>
+            {/* Shown right by the button: at the top of the page it was off-screen
+                and the button looked like it did nothing. */}
+            {error && <Alert kind="error">{error}</Alert>}
+            {!busy && (!title.trim() || !file) && (
+              <p className="text-xs" style={{ color: "var(--muted)" }}>
+                {!title.trim() && !file ? "Add a title and choose an audio file to upload." : !title.trim() ? "Add a title to upload." : "Choose an audio file to upload."}
+              </p>
+            )}
             <button type="submit" disabled={busy} className={primaryBtn}>
               <Upload className="w-4 h-4" /> {busy ? `Uploading… ${progress}%` : "Upload sample"}
             </button>
