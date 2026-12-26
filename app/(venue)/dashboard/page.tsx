@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Zap, Calendar, TrendingUp, Plus, ChevronRight, Music, Megaphone, AlertCircle, Search } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { fmtTime } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
   const [bookedShows, counterOffers, waitingRequests, openGigs] = await Promise.all([
     db.booking.findMany({
       where: { venueId: venue.id, status: "CONFIRMED", date: { gte: today } },
-      include: { artist: { select: { name: true } } },
+      include: { artist: { select: { name: true, imageUrl: true, genres: true } } },
       orderBy: { date: "asc" },
     }),
     db.booking.findMany({
@@ -299,58 +300,83 @@ export default async function DashboardPage() {
       <div className="rounded-2xl border shadow-sm overflow-hidden mb-6" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
         <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
           <h2 className="font-semibold flex items-center gap-2" style={{ color: "var(--fg)" }}>
-            <Music className="w-4 h-4 text-fuchsia-600" /> Live music
+            <span className="w-8 h-8 rounded-lg bg-fuchsia-100 flex items-center justify-center"><Music className="w-4 h-4 text-fuchsia-600" /></span>
+            Live music
           </h2>
-          <div className="flex items-center gap-4">
-            <Link href="/musicians" className="text-sm text-purple-600 hover:text-purple-700 font-medium flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            <Link href="/musicians" className="text-sm font-medium px-3 py-1.5 rounded-lg border hover:bg-purple-50 transition-colors inline-flex items-center gap-1.5" style={{ borderColor: "var(--border)", color: "var(--fg)" }}>
               <Search className="w-3.5 h-3.5" /> Find performers
             </Link>
-            <Link href="/gigs?new=1" className="text-sm text-purple-600 hover:text-purple-700 font-medium flex items-center gap-1">
+            <Link href="/gigs?new=1" className="text-sm font-semibold px-3 py-1.5 rounded-lg text-white bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:opacity-90 transition-opacity inline-flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5" /> Post a gig
             </Link>
           </div>
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x" style={{ borderColor: "var(--border)" }}>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2">
           {/* Booked shows */}
-          <div>
-            <p className="px-6 pt-4 pb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>Booked shows</p>
-            {bookedShows.slice(0, 5).map((b) => (
-              <Link key={b.id} href="/bookings" className="flex items-center justify-between px-6 py-3 hover:bg-purple-50/50 transition-colors">
-                <div className="min-w-0">
-                  <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{b.artist.name}</p>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>
-                    {dayLabel(b.date)} · {b.startTime}{b.offeredFee != null ? ` · $${b.offeredFee}` : ""}
-                  </p>
-                </div>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium flex-shrink-0 ml-3">Confirmed</span>
-              </Link>
-            ))}
-            {bookedShows.length === 0 && (
-              <div className="px-6 pb-6 pt-2 text-sm" style={{ color: "var(--muted)" }}>
+          <div className="p-5 lg:border-r" style={{ borderColor: "var(--border)" }}>
+            <div className="flex items-center justify-between mb-3 px-1">
+              <p className="text-sm font-semibold" style={{ color: "var(--fg)" }}>Booked shows</p>
+              {bookedShows.length > 0 && <Link href="/bookings" className="text-xs text-purple-600 hover:text-purple-700 font-medium">View all</Link>}
+            </div>
+            {bookedShows.length === 0 ? (
+              <div className="rounded-xl border border-dashed px-4 py-6 text-center text-sm" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
                 No performers booked yet.{" "}
-                <Link href="/musicians" className="text-purple-600 hover:text-purple-700 font-medium">Find one →</Link>
-                {waitingRequests > 0 && <span className="block mt-1">{waitingRequests} request{waitingRequests === 1 ? "" : "s"} waiting for a response.</span>}
+                <Link href="/musicians" className="text-purple-600 hover:text-purple-700 font-medium">Find one</Link>
+                {waitingRequests > 0 && <span className="block mt-1 text-xs">{waitingRequests} request{waitingRequests === 1 ? "" : "s"} waiting for a response</span>}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {bookedShows.slice(0, 4).map((b) => (
+                  <Link key={b.id} href="/bookings" className="flex items-center gap-3 rounded-xl p-2.5 hover:bg-purple-50/60 transition-colors">
+                    <DateBlock date={b.date} />
+                    {b.artist.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={b.artist.imageUrl} alt="" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-purple-100 text-purple-700 font-semibold flex items-center justify-center flex-shrink-0">{b.artist.name.charAt(0).toUpperCase()}</div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{b.artist.name}</p>
+                      <p className="text-xs mt-0.5 truncate" style={{ color: "var(--muted)" }}>
+                        {fmtTime(b.startTime)}{b.endTime ? ` – ${fmtTime(b.endTime)}` : ""}
+                        {b.artist.genres[0] ? ` · ${b.artist.genres[0]}` : ""}
+                      </p>
+                    </div>
+                    {b.offeredFee != null && <span className="text-sm font-semibold flex-shrink-0" style={{ color: "var(--fg)" }}>${b.offeredFee}</span>}
+                  </Link>
+                ))}
               </div>
             )}
           </div>
+
           {/* Open gigs */}
-          <div>
-            <p className="px-6 pt-4 pb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>Open gigs</p>
-            {openGigs.slice(0, 5).map((g) => (
-              <Link key={g.id} href="/gigs" className="flex items-center justify-between px-6 py-3 hover:bg-purple-50/50 transition-colors">
-                <div className="min-w-0">
-                  <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{g.title}</p>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>{dayLabel(g.date)} · {g.startTime}</p>
-                </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ml-3 ${g._count.applications > 0 ? "bg-amber-50 text-amber-800" : "bg-gray-100 text-gray-600"}`}>
-                  {g._count.applications} applicant{g._count.applications === 1 ? "" : "s"}
-                </span>
+          <div className="p-5 border-t lg:border-t-0" style={{ borderColor: "var(--border)" }}>
+            <div className="flex items-center justify-between mb-3 px-1">
+              <p className="text-sm font-semibold" style={{ color: "var(--fg)" }}>Open gigs</p>
+              {openGigs.length > 0 && <Link href="/gigs" className="text-xs text-purple-600 hover:text-purple-700 font-medium">View all</Link>}
+            </div>
+            {openGigs.length === 0 ? (
+              <Link href="/gigs?new=1" className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-6 text-center hover:border-purple-300 hover:bg-purple-50/40 transition-colors" style={{ borderColor: "var(--border)" }}>
+                <Megaphone className="w-5 h-5 text-purple-500" />
+                <span className="text-sm font-medium" style={{ color: "var(--fg)" }}>Need a performer for a date?</span>
+                <span className="text-xs" style={{ color: "var(--muted)" }}>Post a gig and performers in your state get an email to apply.</span>
               </Link>
-            ))}
-            {openGigs.length === 0 && (
-              <div className="px-6 pb-6 pt-2 text-sm" style={{ color: "var(--muted)" }}>
-                No open gigs.{" "}
-                <Link href="/gigs?new=1" className="text-purple-600 hover:text-purple-700 font-medium">Post one →</Link>
+            ) : (
+              <div className="space-y-2">
+                {openGigs.slice(0, 4).map((g) => (
+                  <Link key={g.id} href="/gigs" className="flex items-center gap-3 rounded-xl p-2.5 hover:bg-purple-50/60 transition-colors">
+                    <DateBlock date={g.date} />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{g.title}</p>
+                      <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>{fmtTime(g.startTime)}</p>
+                    </div>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${g._count.applications > 0 ? "bg-amber-50 text-amber-800" : "bg-gray-100 text-gray-500"}`}>
+                      {g._count.applications > 0 ? `${g._count.applications} to review` : "No applicants yet"}
+                    </span>
+                  </Link>
+                ))}
               </div>
             )}
           </div>
@@ -390,6 +416,24 @@ export default async function DashboardPage() {
           <Search className="w-4 h-4" />
           Find Performers
         </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Calendar-style date chip: month over day number, weekday underneath. */
+function DateBlock({ date }: { date: Date }) {
+  const opts = { timeZone: "UTC" } as const;
+  return (
+    <div className="w-12 flex-shrink-0 rounded-lg border text-center overflow-hidden" style={{ borderColor: "var(--border)" }}>
+      <div className="text-[10px] font-semibold uppercase tracking-wide py-0.5 bg-purple-600 text-white">
+        {date.toLocaleDateString("en-US", { month: "short", ...opts })}
+      </div>
+      <div className="text-lg font-bold leading-tight pt-0.5" style={{ color: "var(--fg)" }}>
+        {date.toLocaleDateString("en-US", { day: "numeric", ...opts })}
+      </div>
+      <div className="text-[10px] pb-0.5" style={{ color: "var(--muted)" }}>
+        {date.toLocaleDateString("en-US", { weekday: "short", ...opts })}
       </div>
     </div>
   );
