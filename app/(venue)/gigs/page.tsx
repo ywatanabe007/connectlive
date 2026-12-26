@@ -5,6 +5,7 @@ import { Plus, Check, X, Users, ExternalLink, MapPin } from "lucide-react";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
 import { SamplePlayer } from "@/components/SamplePlayer";
+import Link from "next/link";
 
 type Applicant = {
   id: string; status: string; fee: number | null; message: string | null;
@@ -161,13 +162,22 @@ export default function VenueGigsPage() {
               ) : pending.map((a) => (
                 <div key={a.id} className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
                   <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="min-w-0">
-                      <p className="font-semibold" style={{ color: "var(--fg)" }}>{a.artist.name}</p>
+                    <div className="min-w-0 flex items-start gap-3">
+                      {a.artist.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={a.artist.imageUrl} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 font-bold flex items-center justify-center flex-shrink-0">{a.artist.name.charAt(0).toUpperCase()}</div>
+                      )}
+                      <div className="min-w-0">
+                      <Link href={`/musicians/${a.artist.id}?from=gigs`} className="font-semibold hover:text-purple-700 hover:underline" style={{ color: "var(--fg)" }}>{a.artist.name}</Link>
                       <p className="text-xs inline-flex items-center gap-1" style={{ color: "var(--muted)" }}>
                         <MapPin className="w-3 h-3" />{[a.artist.city, a.artist.state].filter(Boolean).join(", ") || "Location not set"}
                         {a.artist.groupSize ? ` · ${a.artist.groupSize}` : ""}
                         {a.artist.genres.length ? ` · ${a.artist.genres.slice(0, 3).join(", ")}` : ""}
                       </p>
+                      {a.artist.bio && <p className="text-sm mt-1 line-clamp-2" style={{ color: "var(--fg)" }}>{a.artist.bio}</p>}
+                      </div>
                     </div>
                     <span className="text-sm font-semibold text-purple-700">{a.fee != null ? `$${a.fee}` : fmtFee(a.artist.feeMin, a.artist.feeMax) ?? "Fee not given"}</span>
                   </div>
@@ -182,6 +192,7 @@ export default function VenueGigsPage() {
                   <div className="flex flex-wrap items-center gap-3 mt-3">
                     <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "accept")} className={primaryBtn}><Check className="w-4 h-4" /> Book</button>
                     <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "decline")} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
+                    <Link href={`/musicians/${a.artist.id}?from=gigs`} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>View full profile</Link>
                     {[["Spotify", a.artist.spotifyUrl], ["YouTube", a.artist.youtubeUrl], ["Instagram", a.artist.instagramUrl]].filter(([, u]) => u).map(([label, u]) => (
                       <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>
                     ))}

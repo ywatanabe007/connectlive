@@ -35,7 +35,13 @@ export default function MusiciansPage() {
     setArtists(d);
   }, [filters]);
 
-  useEffect(() => { search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // A profile page's "Request a booking" link arrives as /musicians?q=<name>.
+    const q = new URLSearchParams(window.location.search).get("q") ?? "";
+    const f = { ...filters, q };
+    if (q) setFilters(f);
+    search(f);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function openRequest(a: Artist) {
     setBooking(a);
@@ -100,7 +106,7 @@ export default function MusiciansPage() {
               )}
               <div className="p-5 flex-1 flex flex-col">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold text-lg" style={{ color: "var(--fg)" }}>{a.name}</h3>
+                  <h3 className="font-semibold text-lg" style={{ color: "var(--fg)" }}><Link href={`/musicians/${a.id}`} className="hover:text-purple-700 hover:underline">{a.name}</Link></h3>
                   {fmtFee(a.feeMin, a.feeMax) && <span className="text-sm font-medium text-purple-700">{fmtFee(a.feeMin, a.feeMax)}</span>}
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs mt-1" style={{ color: "var(--muted)" }}>
@@ -125,6 +131,7 @@ export default function MusiciansPage() {
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-3 mt-3 text-xs">
+                  <Link href={`/musicians/${a.id}`} className="inline-flex items-center gap-1 text-purple-700 font-semibold hover:underline">View full profile</Link>
                   {[["Spotify", a.spotifyUrl], ["YouTube", a.youtubeUrl], ["Instagram", a.instagramUrl], ["Website", a.websiteUrl]]
                     .filter(([, u]) => u)
                     .map(([label, u]) => <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>)}
