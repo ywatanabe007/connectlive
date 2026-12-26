@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Zap, Calendar, TrendingUp, Plus, ChevronRight } from "lucide-react";
+import { Zap, Calendar, TrendingUp, Plus, ChevronRight, Music, Megaphone, AlertCircle, Search } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +40,29 @@ export default async function DashboardPage() {
     redirect("/onboarding");
   }
 
+  // Live music: bookings with performers and posted gigs
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const [bookedShows, counterOffers, waitingRequests, openGigs] = await Promise.all([
+    db.booking.findMany({
+      where: { venueId: venue.id, status: "CONFIRMED", date: { gte: today } },
+      include: { artist: { select: { name: true } } },
+      orderBy: { date: "asc" },
+    }),
+    db.booking.findMany({
+      where: { venueId: venue.id, status: "COUNTERED" },
+      include: { artist: { select: { name: true } } },
+      orderBy: { date: "asc" },
+    }),
+    db.booking.count({ where: { venueId: venue.id, status: "PENDING" } }),
+    db.gigPost.findMany({
+      where: { venueId: venue.id, status: "OPEN", date: { gte: today } },
+      include: { _count: { select: { applications: { where: { status: "PENDING" } } } } },
+      orderBy: { date: "asc" },
+    }),
+  ]);
+  const newApplicants = openGigs.reduce((sum, g) => sum + g._count.applications, 0);
+  const dayLabel = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
   const activeIncentivesCount = venue.incentives.length;
   const totalRedemptions = venue.incentives.reduce(
     (sum, i) => sum + i.redemptions.length,
@@ -59,8 +82,33 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      {/* Needs your attention */}
+      {(counterOffers.length > 0 || newApplicants > 0) && (
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+          <p className="flex items-center gap-2 font-semibold text-amber-900 text-sm mb-2">
+            <AlertCircle className="w-4 h-4" /> Needs your attention
+          </p>
+          <ul className="space-y-1.5 text-sm text-amber-900">
+            {counterOffers.map((b) => (
+              <li key={b.id}>
+                <Link href="/bookings" className="hover:underline">
+                  <strong>{b.artist.name}</strong> suggested different terms for {dayLabel(b.date)} · review it
+                </Link>
+              </li>
+            ))}
+            {newApplicants > 0 && (
+              <li>
+                <Link href="/gigs" className="hover:underline">
+                  <strong>{newApplicants} new applicant{newApplicants === 1 ? "" : "s"}</strong> for your open gigs · pick who plays
+                </Link>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
       {/* Stats row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
         {[
           {
             label: "Active Incentives",
@@ -85,6 +133,22 @@ export default async function DashboardPage() {
             iconBg: "bg-amber-100",
             iconColor: "text-amber-600",
             href: "/events",
+          },
+          {
+            label: "Booked Shows",
+            value: bookedShows.length,
+            icon: Music,
+            iconBg: "bg-fuchsia-100",
+            iconColor: "text-fuchsia-600",
+            href: "/bookings",
+          },
+          {
+            label: "Open Gigs",
+            value: openGigs.length,
+            icon: Megaphone,
+            iconBg: "bg-sky-100",
+            iconColor: "text-sky-600",
+            href: "/gigs",
           },
         ].map(({ label, value, icon: Icon, iconBg, iconColor, href }) => (
           <Link
@@ -231,6 +295,68 @@ export default async function DashboardPage() {
         </div>
       </div>
 
+      {/* Live music */}
+      <div className="rounded-2xl border shadow-sm overflow-hidden mb-6" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+          <h2 className="font-semibold flex items-center gap-2" style={{ color: "var(--fg)" }}>
+            <Music className="w-4 h-4 text-fuchsia-600" /> Live music
+          </h2>
+          <div className="flex items-center gap-4">
+            <Link href="/musicians" className="text-sm text-purple-600 hover:text-purple-700 font-medium flex items-center gap-1">
+              <Search className="w-3.5 h-3.5" /> Find performers
+            </Link>
+            <Link href="/gigs?new=1" className="text-sm text-purple-600 hover:text-purple-700 font-medium flex items-center gap-1">
+              <Plus className="w-3.5 h-3.5" /> Post a gig
+            </Link>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 lg:divide-x" style={{ borderColor: "var(--border)" }}>
+          {/* Booked shows */}
+          <div>
+            <p className="px-6 pt-4 pb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>Booked shows</p>
+            {bookedShows.slice(0, 5).map((b) => (
+              <Link key={b.id} href="/bookings" className="flex items-center justify-between px-6 py-3 hover:bg-purple-50/50 transition-colors">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{b.artist.name}</p>
+                  <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>
+                    {dayLabel(b.date)} · {b.startTime}{b.offeredFee != null ? ` · $${b.offeredFee}` : ""}
+                  </p>
+                </div>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium flex-shrink-0 ml-3">Confirmed</span>
+              </Link>
+            ))}
+            {bookedShows.length === 0 && (
+              <div className="px-6 pb-6 pt-2 text-sm" style={{ color: "var(--muted)" }}>
+                No performers booked yet.{" "}
+                <Link href="/musicians" className="text-purple-600 hover:text-purple-700 font-medium">Find one →</Link>
+                {waitingRequests > 0 && <span className="block mt-1">{waitingRequests} request{waitingRequests === 1 ? "" : "s"} waiting for a response.</span>}
+              </div>
+            )}
+          </div>
+          {/* Open gigs */}
+          <div>
+            <p className="px-6 pt-4 pb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>Open gigs</p>
+            {openGigs.slice(0, 5).map((g) => (
+              <Link key={g.id} href="/gigs" className="flex items-center justify-between px-6 py-3 hover:bg-purple-50/50 transition-colors">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{g.title}</p>
+                  <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>{dayLabel(g.date)} · {g.startTime}</p>
+                </div>
+                <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ml-3 ${g._count.applications > 0 ? "bg-amber-50 text-amber-800" : "bg-gray-100 text-gray-600"}`}>
+                  {g._count.applications} applicant{g._count.applications === 1 ? "" : "s"}
+                </span>
+              </Link>
+            ))}
+            {openGigs.length === 0 && (
+              <div className="px-6 pb-6 pt-2 text-sm" style={{ color: "var(--muted)" }}>
+                No open gigs.{" "}
+                <Link href="/gigs?new=1" className="text-purple-600 hover:text-purple-700 font-medium">Post one →</Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Quick actions */}
       <div className="flex flex-wrap gap-3">
         <Link
@@ -247,6 +373,22 @@ export default async function DashboardPage() {
         >
           <Plus className="w-4 h-4" />
           Add Event
+        </Link>
+        <Link
+          href="/gigs?new=1"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold border hover:opacity-80 transition-opacity"
+          style={{ borderColor: "var(--border)", color: "var(--fg)" }}
+        >
+          <Megaphone className="w-4 h-4" />
+          Post a Gig
+        </Link>
+        <Link
+          href="/musicians"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold border hover:opacity-80 transition-opacity"
+          style={{ borderColor: "var(--border)", color: "var(--fg)" }}
+        >
+          <Search className="w-4 h-4" />
+          Find Performers
         </Link>
       </div>
     </div>
