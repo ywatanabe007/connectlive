@@ -15,7 +15,10 @@ export async function POST(request: Request) {
     const result = await handleUpload({
       body,
       request,
-      onBeforeGenerateToken: async () => {
+      onBeforeGenerateToken: async (pathname) => {
+        if (/\.m4p$/i.test(pathname)) {
+          throw new Error("Copy-protected iTunes Store songs (.m4p) can't be uploaded. Upload your own recording as an MP3 or M4A.");
+        }
         const session = await auth();
         if (!session?.user?.id) throw new Error("Unauthorized");
         const artist = await db.artist.findUnique({

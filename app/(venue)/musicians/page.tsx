@@ -5,6 +5,7 @@ import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone, Clock, Message
 import Link from "next/link";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
+import { SamplePlayer } from "@/components/SamplePlayer";
 
 type Artist = {
   id: string; name: string; bio: string | null; genres: string[]; city: string | null; state: string | null;
@@ -119,7 +120,7 @@ export default function MusiciansPage() {
                   ) : a.samples.map((s) => (
                     <div key={s.id}>
                       <p className="text-xs mb-1" style={{ color: "var(--muted)" }}>{s.title}</p>
-                      <audio controls preload="none" src={s.url} className="w-full h-9" />
+                      <SamplePlayer url={s.url} compact />
                     </div>
                   ))}
                 </div>

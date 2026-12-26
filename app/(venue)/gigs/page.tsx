@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus, Check, X, Users, ExternalLink, MapPin } from "lucide-react";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
+import { SamplePlayer } from "@/components/SamplePlayer";
 
 type Applicant = {
   id: string; status: string; fee: number | null; message: string | null;
@@ -174,7 +175,7 @@ export default function VenueGigsPage() {
                   {a.artist.samples.length > 0 && (
                     <div className="mt-3 grid sm:grid-cols-2 gap-2">
                       {a.artist.samples.map((s) => (
-                        <div key={s.id}><p className="text-xs mb-1" style={{ color: "var(--muted)" }}>{s.title}</p><audio controls preload="none" src={s.url} className="w-full h-9" /></div>
+                        <div key={s.id}><p className="text-xs mb-1" style={{ color: "var(--muted)" }}>{s.title}</p><SamplePlayer url={s.url} compact /></div>
                       ))}
                     </div>
                   )}

@@ -10,6 +10,7 @@ const EXT_TYPES: Record<string, string> = {
   flac: "audio/flac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm", mp4: "audio/mp4",
 };
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn } from "@/components/ui";
+import { SamplePlayer } from "@/components/SamplePlayer";
 
 type Sample = { id: string; title: string; genre: string | null; url: string };
 
@@ -37,6 +38,9 @@ export default function SamplesPage() {
     e.preventDefault();
     if (!file || !title.trim()) return setError("Add a title and choose an audio file.");
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    if (ext === "m4p") {
+      return setError("This is a copy-protected song bought from the iTunes Store (.m4p). It can't be played on the web, and only music you own the rights to can be uploaded. Upload your own recording as an MP3 or M4A instead.");
+    }
     const looksLikeAudio = file.type.startsWith("audio/") || SAMPLE_EXTENSIONS.includes(ext);
     if (!looksLikeAudio) return setError("Choose an audio file (MP3, WAV, M4A, AIFF or FLAC).");
     if (file.size > MAX_SAMPLE_BYTES) return setError(`Files must be under ${MAX_SAMPLE_BYTES / 1024 / 1024} MB. Trim it to a short clip.`);
@@ -101,7 +105,7 @@ export default function SamplesPage() {
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
-            <audio controls preload="none" src={s.url} className="w-full" />
+            <SamplePlayer url={s.url} />
           </Card>
         ))
       )}
@@ -134,7 +138,7 @@ export default function SamplesPage() {
                 <input
                   key={fileKey}
                   type="file"
-                  accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff,.flac"
+                  accept=".mp3,.wav,.m4a,.aac,.aif,.aiff,.flac,.ogg,audio/mpeg,audio/wav,audio/x-m4a,audio/aac,audio/aiff,audio/flac,audio/ogg"
                   className="sr-only"
                   onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(""); }}
                 />
