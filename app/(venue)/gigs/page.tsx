@@ -48,7 +48,7 @@ export default function VenueGigsPage() {
     const d = await res.json();
     if (res.ok) {
       setForm(EMPTY); setShowForm(false);
-      setNotice("Gig posted. Musicians in your state who play those styles have been emailed, and applicants will show up here.");
+      setNotice("Gig posted. Musicians on the portal in your state have been emailed, and applicants will show up here.");
       await load();
     } else setError(d.error || "Couldn't post the gig.");
     setBusy(null);
