@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Search, MapPin, Users, Send, X, ExternalLink, Megaphone, Clock, MessageSquare, CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Search, Send, X, Megaphone, Clock, MessageSquare, CheckCircle2, Play, Pause } from "lucide-react";
 import Link from "next/link";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
-import { SamplePlayer } from "@/components/SamplePlayer";
 
 type Artist = {
   id: string; name: string; bio: string | null; genres: string[]; city: string | null; state: string | null;
@@ -97,51 +96,54 @@ export default function MusiciansPage() {
       {artists === null ? <Spinner /> : artists.length === 0 ? (
         <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No musicians match. Try fewer filters{filters.date ? ", or a different date" : ""}.</p></Card>
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
-          {artists.map((a) => (
-            <section key={a.id} className="rounded-2xl border overflow-hidden shadow-sm flex flex-col" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
-              {a.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={a.imageUrl} alt={a.name} className="w-full h-40 object-cover" />
-              )}
-              <div className="p-5 flex-1 flex flex-col">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold text-lg" style={{ color: "var(--fg)" }}><Link href={`/musicians/${a.id}`} className="hover:text-purple-700 hover:underline">{a.name}</Link></h3>
-                  {fmtFee(a.feeMin, a.feeMax) && <span className="text-sm font-medium text-purple-700">{fmtFee(a.feeMin, a.feeMax)}</span>}
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          {artists.map((a) => {
+            const fee = fmtFee(a.feeMin, a.feeMax);
+            const place = [a.city, a.state].filter(Boolean).join(", ");
+            return (
+              <section key={a.id} className="rounded-xl border shadow-sm p-4 flex flex-col" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+                <div className="flex items-start gap-3">
+                  <Link href={`/musicians/${a.id}`} className="flex-shrink-0">
+                    {a.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.imageUrl} alt={a.name} className="w-12 h-12 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-purple-100 text-purple-700 font-semibold flex items-center justify-center">{a.name.charAt(0).toUpperCase()}</div>
+                    )}
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/musicians/${a.id}`} className="font-semibold truncate hover:text-purple-700 hover:underline" style={{ color: "var(--fg)" }}>{a.name}</Link>
+                      {fee && <span className="text-sm font-medium text-purple-700 flex-shrink-0">{fee}</span>}
+                    </div>
+                    <p className="text-xs truncate mt-0.5" style={{ color: "var(--muted)" }}>
+                      {[place, a.groupSize].filter(Boolean).join(" · ") || "Location not set"}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs mt-1" style={{ color: "var(--muted)" }}>
-                  {a.city && <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" />{a.city}{a.state ? `, ${a.state}` : ""}{a.travelRadiusMiles ? ` · travels ${a.travelRadiusMiles} mi` : ""}</span>}
-                  {a.groupSize && <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" />{a.groupSize}</span>}
-                  {a.setLengths && <span>Sets: {a.setLengths}</span>}
-                </div>
+
                 {a.genres.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {a.genres.map((g) => <span key={g} className="text-xs px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">{g}</span>)}
+                  <div className="flex flex-wrap gap-1 mt-2.5">
+                    {a.genres.slice(0, 3).map((g) => <span key={g} className="text-[11px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">{g}</span>)}
+                    {a.genres.length > 3 && <span className="text-[11px] px-1.5 py-0.5" style={{ color: "var(--muted)" }}>+{a.genres.length - 3}</span>}
                   </div>
                 )}
-                {a.bio && <p className="text-sm mt-3 line-clamp-3" style={{ color: "var(--fg)" }}>{a.bio}</p>}
-                <div className="mt-3 space-y-2">
-                  {a.samples.length === 0 ? (
-                    <p className="text-xs" style={{ color: "var(--muted)" }}>No samples uploaded yet.</p>
-                  ) : a.samples.map((s) => (
-                    <div key={s.id}>
-                      <p className="text-xs mb-1" style={{ color: "var(--muted)" }}>{s.title}</p>
-                      <SamplePlayer url={s.url} compact />
-                    </div>
-                  ))}
+
+                <div className="flex items-center justify-between gap-2 mt-3">
+                  {a.samples.length > 0 ? (
+                    <MiniPlay url={a.samples[0].url} title={a.samples[0].title} />
+                  ) : (
+                    <span className="text-xs" style={{ color: "var(--muted)" }}>No samples yet</span>
+                  )}
+                  <Link href={`/musicians/${a.id}`} className="text-xs font-semibold text-purple-600 hover:text-purple-700 hover:underline flex-shrink-0">View profile</Link>
                 </div>
-                <div className="flex flex-wrap gap-3 mt-3 text-xs">
-                  <Link href={`/musicians/${a.id}`} className="inline-flex items-center gap-1 text-purple-700 font-semibold hover:underline">View full profile</Link>
-                  {[["Spotify", a.spotifyUrl], ["YouTube", a.youtubeUrl], ["Instagram", a.instagramUrl], ["Website", a.websiteUrl]]
-                    .filter(([, u]) => u)
-                    .map(([label, u]) => <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>)}
-                </div>
-                <div className="mt-auto pt-4">
+
+                <div className="mt-auto pt-3">
                   <BookingButton a={a} onRequest={() => openRequest(a)} />
                 </div>
-              </div>
-            </section>
-          ))}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -188,27 +190,27 @@ function BookingButton({ a, onRequest }: { a: Artist; onRequest: () => void }) {
   const countered = list.find((b) => b.status === "COUNTERED");
   const booked = list.find((b) => b.status === "CONFIRMED");
   const day = (d: string) => fmtDate(d).replace(/, \d{4}$/, "");
-  const pill = "w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-colors";
+  const pill = "w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors";
 
   if (countered) {
     return (
       <Link href="/bookings" className={`${pill} bg-amber-100 text-amber-800 hover:bg-amber-200`}>
-        <MessageSquare className="w-4 h-4" /> Counter offer · review in Bookings
+        <MessageSquare className="w-3.5 h-3.5" /> Counter offer · review it
       </Link>
     );
   }
   if (pending) {
     return (
       <Link href="/bookings" className={`${pill} bg-gray-100 text-gray-600 hover:bg-gray-200`}>
-        <Clock className="w-4 h-4" /> Waiting for performer&apos;s response · {day(pending.date)}
+        <Clock className="w-3.5 h-3.5" /> Waiting for reply · {day(pending.date)}
       </Link>
     );
   }
   if (booked) {
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <Link href="/bookings" className={`${pill} bg-emerald-100 text-emerald-800 hover:bg-emerald-200`}>
-          <CheckCircle2 className="w-4 h-4" /> Booked · {day(booked.date)}
+          <CheckCircle2 className="w-3.5 h-3.5" /> Booked · {day(booked.date)}
         </Link>
         <button onClick={onRequest} className="w-full text-xs font-semibold text-purple-600 hover:text-purple-700">
           Request another date
@@ -217,6 +219,48 @@ function BookingButton({ a, onRequest }: { a: Artist; onRequest: () => void }) {
     );
   }
   return (
-    <button onClick={onRequest} className={`${primaryBtn} w-full`}><Send className="w-4 h-4" /> Request booking</button>
+    <button onClick={onRequest} className={`${pill} text-white bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:opacity-90`}><Send className="w-3.5 h-3.5" /> Request booking</button>
+  );
+}
+
+/** A small play/pause pill for a performer's first sample, so cards stay compact. */
+function MiniPlay({ url, title }: { url: string; title: string }) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => () => { ref.current?.pause(); }, []);
+
+  function toggle() {
+    if (!ref.current) {
+      const audio = new Audio(url);
+      audio.onended = () => setPlaying(false);
+      audio.onpause = () => setPlaying(false);
+      audio.onplay = () => setPlaying(true);
+      audio.onerror = () => { setFailed(true); setPlaying(false); };
+      ref.current = audio;
+    }
+    if (playing) ref.current.pause();
+    else {
+      // Only one sample plays at a time across the page.
+      document.dispatchEvent(new CustomEvent("cl-sample-play", { detail: url }));
+      ref.current.play().catch(() => setFailed(true));
+    }
+  }
+
+  useEffect(() => {
+    const stop = (e: Event) => { if ((e as CustomEvent).detail !== url) ref.current?.pause(); };
+    document.addEventListener("cl-sample-play", stop);
+    return () => document.removeEventListener("cl-sample-play", stop);
+  }, [url]);
+
+  if (failed) return <span className="text-xs text-amber-700">Sample can&apos;t play here</span>;
+  return (
+    <button type="button" onClick={toggle} title={title}
+      className={`inline-flex items-center gap-1.5 min-w-0 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors ${playing ? "bg-purple-600 text-white border-purple-600" : "hover:bg-purple-50"}`}
+      style={playing ? undefined : { borderColor: "var(--border)", color: "var(--fg)" }}>
+      {playing ? <Pause className="w-3 h-3 flex-shrink-0" /> : <Play className="w-3 h-3 flex-shrink-0" />}
+      <span className="truncate max-w-[9rem]">{playing ? "Playing" : "Play"} · {title}</span>
+    </button>
   );
 }

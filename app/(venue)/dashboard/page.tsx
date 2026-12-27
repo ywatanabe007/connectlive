@@ -43,24 +43,31 @@ export default async function DashboardPage() {
 
   // Live music: bookings with performers and posted gigs
   const today = new Date(new Date().toISOString().slice(0, 10));
-  const [bookedShows, counterOffers, waitingRequests, openGigs] = await Promise.all([
+  const weekAgo = new Date(Date.now() - 7 * 864e5);
+  const [performerBookings, openGigs] = await Promise.all([
+    // Every upcoming booking with a performer, whatever its status, plus any the
+    // performer declined in the last week, so the venue sees where each one stands.
     db.booking.findMany({
-      where: { venueId: venue.id, status: "CONFIRMED", date: { gte: today } },
+      where: {
+        venueId: venue.id,
+        date: { gte: today },
+        OR: [
+          { status: { in: ["CONFIRMED", "PENDING", "COUNTERED"] } },
+          { status: "DECLINED", updatedAt: { gte: weekAgo } },
+        ],
+      },
       include: { artist: { select: { name: true, imageUrl: true, genres: true } } },
       orderBy: { date: "asc" },
     }),
-    db.booking.findMany({
-      where: { venueId: venue.id, status: "COUNTERED" },
-      include: { artist: { select: { name: true } } },
-      orderBy: { date: "asc" },
-    }),
-    db.booking.count({ where: { venueId: venue.id, status: "PENDING" } }),
     db.gigPost.findMany({
       where: { venueId: venue.id, status: "OPEN", date: { gte: today } },
       include: { _count: { select: { applications: { where: { status: "PENDING" } } } } },
       orderBy: { date: "asc" },
     }),
   ]);
+  const bookedShows = performerBookings.filter((b) => b.status === "CONFIRMED");
+  const counterOffers = performerBookings.filter((b) => b.status === "COUNTERED");
+  const waitingCount = performerBookings.filter((b) => b.status === "PENDING").length;
   const newApplicants = openGigs.reduce((sum, g) => sum + g._count.applications, 0);
   const dayLabel = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -314,21 +321,23 @@ export default async function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2">
-          {/* Booked shows */}
+          {/* Performer bookings: booked, waiting, counter offers, recently declined */}
           <div className="p-5 lg:border-r" style={{ borderColor: "var(--border)" }}>
             <div className="flex items-center justify-between mb-3 px-1">
-              <p className="text-sm font-semibold" style={{ color: "var(--fg)" }}>Booked shows</p>
-              {bookedShows.length > 0 && <Link href="/bookings" className="text-xs text-purple-600 hover:text-purple-700 font-medium">View all</Link>}
+              <p className="text-sm font-semibold" style={{ color: "var(--fg)" }}>
+                Performer bookings
+                {waitingCount > 0 && <span className="ml-2 text-xs font-normal" style={{ color: "var(--muted)" }}>{waitingCount} waiting for a reply</span>}
+              </p>
+              {performerBookings.length > 0 && <Link href="/bookings" className="text-xs text-purple-600 hover:text-purple-700 font-medium">View all</Link>}
             </div>
-            {bookedShows.length === 0 ? (
+            {performerBookings.length === 0 ? (
               <div className="rounded-xl border border-dashed px-4 py-6 text-center text-sm" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
                 No performers booked yet.{" "}
                 <Link href="/musicians" className="text-purple-600 hover:text-purple-700 font-medium">Find one</Link>
-                {waitingRequests > 0 && <span className="block mt-1 text-xs">{waitingRequests} request{waitingRequests === 1 ? "" : "s"} waiting for a response</span>}
               </div>
             ) : (
               <div className="space-y-2">
-                {bookedShows.slice(0, 4).map((b) => (
+                {performerBookings.slice(0, 5).map((b) => (
                   <Link key={b.id} href="/bookings" className="flex items-center gap-3 rounded-xl p-2.5 hover:bg-purple-50/60 transition-colors">
                     <DateBlock date={b.date} />
                     {b.artist.imageUrl ? (
@@ -341,12 +350,17 @@ export default async function DashboardPage() {
                       <p className="font-medium text-sm truncate" style={{ color: "var(--fg)" }}>{b.artist.name}</p>
                       <p className="text-xs mt-0.5 truncate" style={{ color: "var(--muted)" }}>
                         {fmtTime(b.startTime)}{b.endTime ? ` – ${fmtTime(b.endTime)}` : ""}
-                        {b.artist.genres[0] ? ` · ${b.artist.genres[0]}` : ""}
+                        {b.offeredFee != null ? ` · $${b.offeredFee}` : ""}
                       </p>
                     </div>
-                    {b.offeredFee != null && <span className="text-sm font-semibold flex-shrink-0" style={{ color: "var(--fg)" }}>${b.offeredFee}</span>}
+                    <BookingStatusPill status={b.status} />
                   </Link>
                 ))}
+                {performerBookings.length > 5 && (
+                  <Link href="/bookings" className="block text-center text-xs font-medium text-purple-600 hover:text-purple-700 pt-1">
+                    +{performerBookings.length - 5} more in Bookings
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -437,4 +451,16 @@ function DateBlock({ date }: { date: Date }) {
       </div>
     </div>
   );
+}
+
+/** Where a booking request stands, from the venue's point of view. */
+function BookingStatusPill({ status }: { status: string }) {
+  const map: Record<string, [string, string]> = {
+    CONFIRMED: ["Booked", "bg-emerald-50 text-emerald-700"],
+    PENDING: ["Waiting for reply", "bg-gray-100 text-gray-600"],
+    COUNTERED: ["Counter offer", "bg-amber-100 text-amber-800"],
+    DECLINED: ["Declined", "bg-red-50 text-red-600"],
+  };
+  const [label, cls] = map[status] ?? [status, "bg-gray-100 text-gray-600"];
+  return <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 whitespace-nowrap ${cls}`}>{label}</span>;
 }
