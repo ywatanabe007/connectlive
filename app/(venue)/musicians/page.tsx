@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Send, X, Megaphone, Clock, MessageSquare, CheckCircle2, Play, Pause } from "lucide-react";
 import Link from "next/link";
+import { LiveMusicTabs } from "@/components/LiveMusicTabs";
 import { MUSIC_GENRES } from "@/lib/constants";
-import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
+import { Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
 
 type Artist = {
   id: string; name: string; bio: string | null; genres: string[]; city: string | null; state: string | null;
@@ -72,7 +73,7 @@ export default function MusiciansPage() {
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
-      <PageHeader title="Find musicians" subtitle="Listen to samples, then send a booking request. The musician accepts, declines or suggests different terms." />
+      <LiveMusicTabs description="Listen to samples, then send a booking request. The performer accepts, declines or suggests different terms." />
       {sent && <Alert kind="success">{sent}</Alert>}
       {error && !booking && <Alert kind="error">{error}</Alert>}
 

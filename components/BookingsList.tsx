@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Check, X, MessageSquare, Ban } from "lucide-react";
+import { LiveMusicTabs } from "@/components/LiveMusicTabs";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime } from "@/components/ui";
 
 type Booking = {
@@ -24,7 +24,7 @@ type Booking = {
 };
 
 const STATUS: Record<Booking["status"], { label: string; cls: string }> = {
-  PENDING: { label: "Waiting on musician", cls: "bg-amber-50 text-amber-700" },
+  PENDING: { label: "Waiting for reply", cls: "bg-amber-50 text-amber-700" },
   COUNTERED: { label: "Counter offer", cls: "bg-purple-50 text-purple-700" },
   CONFIRMED: { label: "Confirmed", cls: "bg-emerald-50 text-emerald-700" },
   DECLINED: { label: "Declined", cls: "bg-gray-100 text-gray-600" },
@@ -159,12 +159,12 @@ export default function BookingsList() {
   }
 
   return (
-    <div className="p-8 max-w-3xl mx-auto">
-      <PageHeader
-        title="Bookings"
-        subtitle={isVenue ? "Requests you've sent to musicians and your confirmed shows. Fees are paid directly to the musician." : "Requests from venues and your confirmed shows. Venues pay you directly as agreed."}
-        action={isVenue ? <Link href="/musicians" className={primaryBtn}>Find musicians</Link> : undefined}
-      />
+    <div className={`p-8 mx-auto ${isVenue ? "max-w-5xl" : "max-w-3xl"}`}>
+      {isVenue ? (
+        <LiveMusicTabs description="Every request you've sent and every confirmed show, whether it came from a request or a posted gig. You pay performers directly." />
+      ) : (
+        <PageHeader title="Bookings" subtitle="Requests from venues and your confirmed shows. Venues pay you directly as agreed." />
+      )}
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="info">{notice}</Alert>}
 

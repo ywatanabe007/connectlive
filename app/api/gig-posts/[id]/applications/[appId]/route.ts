@@ -15,7 +15,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id, appId } = await params;
-  const { action } = await req.json().catch(() => ({}));
+  const { action, force } = await req.json().catch(() => ({}));
 
   const post = await db.gigPost.findUnique({ where: { id }, include: { venue: { include: { owner: true } } } });
   if (!post || post.venue.ownerId !== session.user.id) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -32,6 +32,24 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   }
 
   if (action !== "accept") return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+
+  // Guard against booking the same performer twice for the same night (e.g. a
+  // request already sent, plus this gig). The venue can confirm and go ahead.
+  if (!force) {
+    const dayStart = new Date(post.date.toISOString().slice(0, 10));
+    const existing = await db.booking.findFirst({
+      where: {
+        venueId: post.venueId, artistId: app.artistId,
+        date: { gte: dayStart, lt: new Date(dayStart.getTime() + 864e5) },
+        status: { in: ["PENDING", "COUNTERED", "CONFIRMED"] },
+      },
+    });
+    if (existing) {
+      const day = dayStart.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+      const state = existing.status === "CONFIRMED" ? "already booked here" : "already has a booking request from you";
+      return NextResponse.json({ code: "ALREADY_BOOKED", error: `${app.artist.name} ${state} on ${day}.` }, { status: 409 });
+    }
+  }
 
   // Create the confirmed booking, then the show.
   const booking = await db.booking.create({

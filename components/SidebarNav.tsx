@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Zap, Calendar, Settings, Music, Handshake, Megaphone } from "lucide-react";
+import { LayoutDashboard, Zap, Calendar, Settings, Music } from "lucide-react";
 
-const navItems = [
+const navItems: { href: string; icon: typeof Music; label: string; also?: string[] }[] = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/incentives", icon: Zap, label: "Incentives" },
   { href: "/events", icon: Calendar, label: "Events" },
-  { href: "/gigs", icon: Megaphone, label: "Gigs" },
-  { href: "/musicians", icon: Music, label: "Musicians" },
-  { href: "/bookings", icon: Handshake, label: "Bookings" },
+  // One entry for finding performers, posted gigs and bookings (tabs inside).
+  { href: "/musicians", icon: Music, label: "Live music", also: ["/gigs", "/bookings"] },
   { href: "/settings", icon: Settings, label: "Settings" },
 ];
 
@@ -19,8 +18,8 @@ export function SidebarNav() {
 
   return (
     <nav className="flex-1 p-4 space-y-1">
-      {navItems.map(({ href, icon: Icon, label }) => {
-        const isActive = pathname === href || pathname.startsWith(href + "/");
+      {navItems.map(({ href, icon: Icon, label, also = [] }) => {
+        const isActive = [href, ...also].some((h) => pathname === h || pathname.startsWith(h + "/"));
         return (
           <Link
             key={href}

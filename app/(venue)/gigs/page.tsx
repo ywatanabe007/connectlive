@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { Plus, Check, X, Users, ExternalLink, MapPin } from "lucide-react";
 import { MUSIC_GENRES } from "@/lib/constants";
-import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
+import { Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
 import { SamplePlayer } from "@/components/SamplePlayer";
 import Link from "next/link";
+import { LiveMusicTabs } from "@/components/LiveMusicTabs";
 
 type Applicant = {
   id: string; status: string; fee: number | null; message: string | null;
@@ -50,7 +51,7 @@ export default function VenueGigsPage() {
     const d = await res.json();
     if (res.ok) {
       setForm(EMPTY); setShowForm(false);
-      setNotice("Gig posted. Musicians on the portal in your state have been emailed, and applicants will show up here.");
+      setNotice("Gig posted. Performers on the portal in your state have been emailed, and applicants will show up here.");
       await load();
     } else setError(d.error || "Couldn't post the gig.");
     setBusy(null);
@@ -59,8 +60,14 @@ export default function VenueGigsPage() {
   async function decide(postId: string, appId: string, action: "accept" | "decline") {
     if (action === "accept" && !confirm("Book this musician? This confirms the booking and closes the gig to other applicants.")) return;
     setBusy(appId); setError(""); setNotice("");
-    const res = await fetch(`/api/gig-posts/${postId}/applications/${appId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-    const d = await res.json();
+    let res = await fetch(`/api/gig-posts/${postId}/applications/${appId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    let d = await res.json();
+    // Already booked with this performer that day? Ask before booking a second show.
+    if (res.status === 409 && d.code === "ALREADY_BOOKED") {
+      if (!confirm(`${d.error} Book anyway?`)) { setBusy(null); return; }
+      res = await fetch(`/api/gig-posts/${postId}/applications/${appId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, force: true }) });
+      d = await res.json();
+    }
     if (res.ok) {
       if (action === "accept") setNotice("Booked! The show is now on your Events page and in the ConnectLive app, and it's listed under Bookings. Pay the musician directly as agreed.");
       await load();
@@ -83,10 +90,9 @@ export default function VenueGigsPage() {
   const closed = posts.filter((p) => !open.includes(p)).reverse();
 
   return (
-    <div className="p-8 max-w-4xl mx-auto">
-      <PageHeader
-        title="Gigs"
-        subtitle="Post the gig you need. Musicians nearby apply with their fee, and you pick who plays."
+    <div className="p-8 max-w-5xl mx-auto">
+      <LiveMusicTabs
+        description="Post the gig you need. Performers in your state apply with their fee, and you pick who plays."
         action={!showForm ? <button onClick={() => setShowForm(true)} className={primaryBtn}><Plus className="w-4 h-4" /> Post a gig</button> : undefined}
       />
       {error && <Alert kind="error">{error}</Alert>}
@@ -158,7 +164,7 @@ export default function VenueGigsPage() {
 
             <div className="mt-4 space-y-3">
               {pending.length === 0 ? (
-                <p className="text-sm" style={{ color: "var(--muted)" }}>No applicants yet. Musicians nearby have been notified.</p>
+                <p className="text-sm" style={{ color: "var(--muted)" }}>No applicants yet. Performers in your state have been emailed.</p>
               ) : pending.map((a) => (
                 <div key={a.id} className="rounded-xl border p-4" style={{ borderColor: "var(--border)", background: "var(--bg)" }}>
                   <div className="flex items-start justify-between gap-3 flex-wrap">
