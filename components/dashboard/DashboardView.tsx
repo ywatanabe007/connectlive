@@ -6,11 +6,13 @@ import { fmtTime } from "@/components/ui";
 export type DashboardData = {
   venue: { name: string; city: string; state: string };
   attention: { key: string; href: string; text: string; strong: string }[];
-  stats: { redemptionsThisMonth: number; showsNext30: number; activeIncentives: number };
+  stats: StatTile[];
   comingUp: ComingUpItem[];
   comingUpMore: number;
-  incentives: { id: string; title: string; category: string; redemptions: number; max: number | null; endsAt: Date | null }[];
+  incentives: { id: string; title: string; category: string; validTimes: string | null; startAt: Date; endsAt: Date | null; scheduled: boolean }[];
 };
+
+export type StatTile = { key: "events" | "shows" | "gigs" | "incentives"; label: string; value: number; sub: string; href: string; alert?: boolean };
 
 export type ComingUpItem = {
   id: string;
@@ -62,11 +64,9 @@ export function DashboardView({ data }: { data: DashboardData }) {
         </div>
       )}
 
-      {/* Three numbers */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <Stat label="Redemptions this month" value={stats.redemptionsThisMonth} href="/incentives" />
-        <Stat label="Shows booked, next 30 days" value={stats.showsNext30} href="/bookings" />
-        <Stat label="Active incentives" value={stats.activeIncentives} href="/incentives" />
+      {/* Key numbers, each with the one detail that matters */}
+      <div className={`grid grid-cols-2 gap-4 mb-6 ${stats.length > 2 ? "lg:grid-cols-4" : ""}`}>
+        {stats.map((t) => <Stat key={t.key} tile={t} />)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -127,7 +127,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
           {incentives.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <Zap className="w-8 h-8 mx-auto mb-2 opacity-25" style={muted} />
-              <p className="text-sm" style={muted}>No active incentives.</p>
+              <p className="text-sm" style={muted}>No live or upcoming incentives.</p>
               <Link href="/incentives" className="mt-3 inline-block text-sm text-purple-600 hover:text-purple-700 font-medium">Create one</Link>
             </div>
           ) : (
@@ -136,17 +136,15 @@ export function DashboardView({ data }: { data: DashboardData }) {
                 <li key={inc.id} className={`px-5 py-3 ${i > 0 ? "border-t" : ""}`} style={{ borderColor: "var(--border)" }}>
                   <div className="flex items-start justify-between gap-3">
                     <p className="text-sm font-medium truncate" style={fg}>{inc.title}</p>
-                    <span className="text-sm font-semibold flex-shrink-0" style={fg}>{inc.redemptions}</span>
+                    {inc.scheduled ? (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-sky-50 text-sky-700 flex-shrink-0 whitespace-nowrap">Starts {fmt(inc.startAt, { month: "short", day: "numeric" })}</span>
+                    ) : (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 flex-shrink-0">Live</span>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between gap-3 mt-0.5">
-                    <p className="text-xs truncate" style={muted}>{inc.category} · {inc.endsAt ? `ends ${fmt(inc.endsAt, { month: "short", day: "numeric" })}` : "ongoing"}</p>
-                    <span className="text-[11px] flex-shrink-0" style={muted}>{inc.max ? `of ${inc.max} redeemed` : "redeemed"}</span>
-                  </div>
-                  {inc.max ? (
-                    <div className="mt-2 h-1.5 rounded-full bg-purple-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-purple-500" style={{ width: `${Math.min(100, Math.round((inc.redemptions / inc.max) * 100))}%` }} />
-                    </div>
-                  ) : null}
+                  <p className="text-xs truncate mt-0.5" style={muted}>
+                    {inc.category}{inc.validTimes ? ` · ${inc.validTimes}` : ""} · {inc.endsAt ? `ends ${fmt(inc.endsAt, { month: "short", day: "numeric" })}` : "no end date"}
+                  </p>
                 </li>
               ))}
             </ul>
@@ -157,11 +155,23 @@ export function DashboardView({ data }: { data: DashboardData }) {
   );
 }
 
-function Stat({ label, value, href }: { label: string; value: number; href: string }) {
+const STAT_ICON = {
+  events: { Icon: Ticket, cls: "bg-sky-50 text-sky-600" },
+  shows: { Icon: Music, cls: "bg-fuchsia-50 text-fuchsia-600" },
+  gigs: { Icon: Megaphone, cls: "bg-amber-50 text-amber-600" },
+  incentives: { Icon: Zap, cls: "bg-purple-50 text-purple-600" },
+};
+
+function Stat({ tile }: { tile: StatTile }) {
+  const { Icon, cls } = STAT_ICON[tile.key];
   return (
-    <Link href={href} className="rounded-2xl border shadow-sm px-5 py-4 hover:shadow-md transition-shadow" style={card}>
-      <p className="text-sm" style={muted}>{label}</p>
-      <p className="text-3xl font-bold mt-1" style={fg}>{value}</p>
+    <Link href={tile.href} className="rounded-2xl border shadow-sm px-5 py-4 hover:shadow-md transition-shadow" style={card}>
+      <div className="flex items-center justify-between">
+        <p className="text-sm" style={muted}>{tile.label}</p>
+        <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${cls}`}><Icon className="w-4 h-4" /></span>
+      </div>
+      <p className="text-3xl font-bold mt-1" style={fg}>{tile.value}</p>
+      <p className={`text-xs mt-1 truncate ${tile.alert ? "text-amber-700 font-medium" : ""}`} style={tile.alert ? undefined : muted}>{tile.sub}</p>
     </Link>
   );
 }

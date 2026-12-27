@@ -1,11 +1,12 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { DashboardView, type ComingUpItem, type DashboardData } from "@/components/dashboard/DashboardView";
+import { DashboardView, type ComingUpItem, type DashboardData, type StatTile } from "@/components/dashboard/DashboardView";
 
 export const dynamic = "force-dynamic";
 
 const DAY = 864e5;
+const dayShort = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -27,11 +28,11 @@ export default async function DashboardPage() {
   const today = new Date(now.toISOString().slice(0, 10)); // dates are stored as UTC midnight
   const in14 = new Date(today.getTime() + 14 * DAY);
   const in30 = new Date(today.getTime() + 30 * DAY);
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const in7 = new Date(today.getTime() + 7 * DAY);
   const liveIncentive = { venueId: venue.id, status: "ACTIVE" as const, startAt: { lte: now }, OR: [{ endAt: null }, { endAt: { gte: now } }] };
 
-  const [events, bookings, gigs, incentives, activeIncentives, redemptionsThisMonth, showsNext30, expiring] = await Promise.all([
-    db.event.findMany({ where: { venueId: venue.id, status: { in: ["UPCOMING", "LIVE"] }, date: { gte: today, lt: in14 } }, orderBy: { date: "asc" } }),
+  const [events, bookings, gigs, incentives, activeIncentives, eventsNext30, showsNext30, expiring] = await Promise.all([
+    db.event.findMany({ where: { venueId: venue.id, status: { in: ["UPCOMING", "LIVE"] }, date: { gte: today, lt: in14 } }, orderBy: [{ date: "asc" }, { startTime: "asc" }] }),
     db.booking.findMany({
       where: { venueId: venue.id, status: { in: ["CONFIRMED", "PENDING", "COUNTERED"] }, date: { gte: today } },
       include: { artist: { select: { name: true } } },
@@ -42,9 +43,14 @@ export default async function DashboardPage() {
       include: { _count: { select: { applications: { where: { status: "PENDING" } } } } },
       orderBy: { date: "asc" },
     }),
-    db.incentive.findMany({ where: liveIncentive, orderBy: [{ endAt: { sort: "asc", nulls: "last" } }], take: 5 }),
+    // Live incentives first (ending soonest), then ones scheduled to start.
+    db.incentive.findMany({
+      where: { venueId: venue.id, status: "ACTIVE", OR: [{ endAt: null }, { endAt: { gte: now } }] },
+      orderBy: [{ startAt: "asc" }],
+      take: 20,
+    }),
     db.incentive.count({ where: liveIncentive }),
-    db.redemption.count({ where: { incentive: { venueId: venue.id }, redeemedAt: { gte: monthStart } } }),
+    db.event.count({ where: { venueId: venue.id, status: { in: ["UPCOMING", "LIVE"] }, date: { gte: today, lt: in30 } } }),
     db.booking.count({ where: { venueId: venue.id, status: "CONFIRMED", date: { gte: today, lt: in30 } } }),
     db.incentive.findMany({ where: { ...liveIncentive, endAt: { gte: now, lte: new Date(now.getTime() + 3 * DAY) } }, select: { id: true, title: true, endAt: true } }),
   ]);
@@ -83,13 +89,53 @@ export default async function DashboardPage() {
   ].sort((a, b) => a.date.getTime() - b.date.getTime() || a.startTime.localeCompare(b.startTime));
 
   const MAX = 8;
+  const waiting = bookings.filter((b) => b.status === "PENDING").length;
+  const countered = bookings.filter((b) => b.status === "COUNTERED").length;
+  const applicants = gigs.reduce((n, g) => n + g._count.applications, 0);
+  const endingThisWeek = incentives.filter((i) => i.startAt <= now && i.endAt && i.endAt < in7).length;
+  const startingSoon = incentives.filter((i) => i.startAt > now && i.startAt < in7).length;
+  const nextEvent = items.find((i) => i.kind !== "GIG");
+
+  // Venues that have never booked a performer or posted a gig don't see the
+  // live-music tiles, so the dashboard fits venues that don't book music.
+  const usesLiveMusic = bookings.length > 0 || gigs.length > 0 ||
+    (await db.booking.count({ where: { venueId: venue.id } })) + (await db.gigPost.count({ where: { venueId: venue.id } })) > 0;
+
+  const allStats: StatTile[] = [
+    {
+      key: "events", label: "Events, next 30 days", value: eventsNext30, href: "/events",
+      sub: nextEvent ? `Next: ${dayShort(nextEvent.date)} · ${nextEvent.title}` : "Nothing scheduled",
+    },
+    {
+      key: "shows", label: "Performers booked", value: showsNext30, href: "/bookings",
+      sub: countered ? `${countered} counter offer${countered === 1 ? "" : "s"} to review` : waiting ? `${waiting} waiting for a reply` : "Next 30 days",
+      alert: countered > 0,
+    },
+    {
+      key: "gigs", label: "Open gigs", value: gigs.length, href: "/gigs",
+      sub: applicants ? `${applicants} applicant${applicants === 1 ? "" : "s"} to review` : gigs.length ? "No applicants yet" : "Post one to find a performer",
+      alert: applicants > 0,
+    },
+    {
+      key: "incentives", label: "Live incentives", value: activeIncentives, href: "/incentives",
+      sub: endingThisWeek ? `${endingThisWeek} ending this week` : startingSoon ? `${startingSoon} starting this week` : "None ending this week",
+      alert: endingThisWeek > 0,
+    },
+  ];
+  const stats = usesLiveMusic ? allStats : allStats.filter((t) => t.key === "events" || t.key === "incentives");
+
+  const live = incentives.filter((i) => i.startAt <= now).sort((a, b) => (a.endAt?.getTime() ?? Infinity) - (b.endAt?.getTime() ?? Infinity));
+  const scheduled = incentives.filter((i) => i.startAt > now);
+
   const data: DashboardData = {
     venue: { name: venue.name, city: venue.city, state: venue.state },
     attention,
-    stats: { redemptionsThisMonth, showsNext30, activeIncentives },
+    stats,
     comingUp: items.slice(0, MAX),
     comingUpMore: Math.max(0, items.length - MAX),
-    incentives: incentives.map((i) => ({ id: i.id, title: i.title, category: i.category, redemptions: i.redemptionCount, max: i.maxRedemptions, endsAt: i.endAt })),
+    incentives: [...live, ...scheduled].slice(0, 5).map((i) => ({
+      id: i.id, title: i.title, category: i.category, validTimes: i.validTimes, startAt: i.startAt, endsAt: i.endAt, scheduled: i.startAt > now,
+    })),
   };
 
   return <DashboardView data={data} />;
