@@ -32,8 +32,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
   const updated = await db.event.update({ where: { id }, data: safeData });
 
-  // Sync to DigitalOcean MySQL
-  syncEventToMySQL(updated, venue).catch((err) =>
+  // Sync to DigitalOcean MySQL. Awaited: an un-awaited write can be cut off when
+  // Vercel ends the function after the response. A failure is logged, not thrown.
+  await syncEventToMySQL(updated, venue).catch((err) =>
     console.error("[mysql-sync] event PATCH sync failed:", err)
   );
 
@@ -48,7 +49,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   await db.event.delete({ where: { id } });
 
   // Remove from DigitalOcean MySQL
-  removeEventFromMySQL(id).catch((err) =>
+  await removeEventFromMySQL(id).catch((err) =>
     console.error("[mysql-sync] event DELETE sync failed:", err)
   );
 

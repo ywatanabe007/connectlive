@@ -71,8 +71,9 @@ export async function POST(req: Request) {
       data: { role: "VENUE_OWNER" },
     });
 
-    // Sync to mobile app MySQL (non-blocking — don't fail the request if sync fails)
-    syncVenueToMySQL({ ...venue, businessHours: venue.businessHours as any }).catch((err) =>
+    // Sync to mobile app MySQL. Awaited so Vercel doesn't stop the function before
+    // the write finishes; the .catch means a sync failure still doesn't fail the request.
+    await syncVenueToMySQL({ ...venue, businessHours: venue.businessHours as any }).catch((err) =>
       console.error("[mysql-sync] venue POST sync failed:", err)
     );
 

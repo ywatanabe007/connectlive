@@ -109,7 +109,7 @@ export async function publishShowForBooking(
     },
   });
   await db.booking.update({ where: { id: b.id }, data: { eventId: event.id } });
-  syncEventToMySQL(event, b.venue).catch((err) => console.error("[bookings] event sync failed:", err));
+  await syncEventToMySQL(event, b.venue).catch((err) => console.error("[bookings] event sync failed:", err));
   return event.id;
 }
 
@@ -118,7 +118,7 @@ export async function removeShowForBooking(b: Booking) {
   await db.gig.updateMany({ where: { bookingId: b.id }, data: { status: "CANCELLED" } });
   if (b.eventId) {
     await db.event.updateMany({ where: { id: b.eventId }, data: { status: "CANCELLED" } });
-    removeEventFromMySQL(b.eventId).catch((err) => console.error("[bookings] event removal failed:", err));
+    await removeEventFromMySQL(b.eventId).catch((err) => console.error("[bookings] event removal failed:", err));
   }
 }
 

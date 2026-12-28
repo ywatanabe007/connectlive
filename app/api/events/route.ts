@@ -61,8 +61,9 @@ export async function POST(req: Request) {
       },
     });
 
-    // Sync to DigitalOcean MySQL
-    syncEventToMySQL(event, venue).catch((err) =>
+    // Sync to DigitalOcean MySQL. Awaited: an un-awaited write can be cut off when
+    // Vercel ends the function after the response. A failure is logged, not thrown.
+    await syncEventToMySQL(event, venue).catch((err) =>
       console.error("[mysql-sync] event POST sync failed:", err)
     );
 
