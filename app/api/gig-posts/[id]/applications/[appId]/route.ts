@@ -80,7 +80,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   await notify(
     app.artist.owner.email,
     `You got the gig: ${post.title} at ${post.venue.name}`,
-    [`${post.venue.name} accepted your application. Confirmed: ${what}${booking.offeredFee != null ? `, $${booking.offeredFee}` : ""}.`, "It's on your calendar and listed in the ConnectLive app, so share it with your fans. The venue pays you directly as agreed."],
+    [`${post.venue.name} accepted your application. Confirmed: ${what}${booking.offeredFee != null ? `, $${booking.offeredFee}` : ""}.`, "It's on your calendar. The venue pays you directly as agreed."],
     "/artist/bookings"
   );
   for (const o of others) {

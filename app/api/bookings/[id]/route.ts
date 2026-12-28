@@ -47,7 +47,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     });
     const eventId = await createShowForBooking(confirmed);
     await db.booking.update({ where: { id }, data: { eventId } });
-    await toVenue(`${artistName} accepted your booking`, [`Confirmed: ${what}.`, "The show is now on your Events page and listed in the ConnectLive app. You can edit the listing on the Events page. Pay the performer directly as agreed."]);
+    await toVenue(`${artistName} accepted your booking`, [`Confirmed: ${what}.`, "The show has been added to your Events page, where you can edit its title, description and photo. Pay the performer directly as agreed."]);
     return NextResponse.json({ ok: true, status: "CONFIRMED" });
   }
 
@@ -88,7 +88,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     });
     const eventId = await createShowForBooking(confirmed);
     await db.booking.update({ where: { id }, data: { eventId } });
-    await toArtist(`${venueName} accepted your terms`, [`Confirmed: ${describe(confirmed, venueName, artistName)}.`, "The show is on your calendar and listed in the ConnectLive app, so share it with your fans."]);
+    await toArtist(`${venueName} accepted your terms`, [`Confirmed: ${describe(confirmed, venueName, artistName)}.`, "The show is on your calendar."]);
     return NextResponse.json({ ok: true, status: "CONFIRMED" });
   }
 

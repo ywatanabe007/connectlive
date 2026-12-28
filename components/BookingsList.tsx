@@ -128,13 +128,13 @@ export default function BookingsList() {
 
         {!isVenue && b.status === "CONFIRMED" && b.date.slice(0, 10) >= today && (
           <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-medium ${b.eventId ? "text-emerald-700" : ""}`} style={b.eventId ? undefined : { color: "var(--muted)" }}>
-            {b.eventId ? <><CheckCircle2 className="w-3.5 h-3.5" /> Listed in the ConnectLive app. Share it with your fans.</> : "Not listed in the ConnectLive app."}
+            {b.eventId ? <><CheckCircle2 className="w-3.5 h-3.5" /> Added to the venue&apos;s events</> : "Not on the venue's events yet."}
           </p>
         )}
 
         {isVenue && b.status === "CONFIRMED" && b.date.slice(0, 10) >= today && b.eventId && (
           <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Listed in the ConnectLive app ·{" "}
+            <CheckCircle2 className="w-3.5 h-3.5" /> Added to your events ·{" "}
             <Link href="/events" className="underline hover:text-emerald-800">edit on Events</Link>
           </p>
         )}

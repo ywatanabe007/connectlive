@@ -52,7 +52,8 @@ type Full = Booking & { venue: Venue & { owner: User }; artist: Artist & { owner
 
 /**
  * On confirmation: add the show to the performer's calendar and publish it to
- * the venue's events, which syncs to the ConnectLive app straight away. The
+ * the venue's events (sent on to the app's database; whether the app shows it is
+ * up to the app). The
  * listing is written from the gig name and the performer's profile; the venue
  * can edit it later on its Events page. Returns the event id.
  */
