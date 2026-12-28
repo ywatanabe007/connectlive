@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, X, MessageSquare, Ban } from "lucide-react";
+import { Check, X, MessageSquare, Ban, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 import { LiveMusicTabs } from "@/components/LiveMusicTabs";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime } from "@/components/ui";
 
@@ -14,6 +15,7 @@ type Booking = {
   offeredFee: number | null;
   message: string | null;
   gigTitle: string | null;
+  eventId: string | null;
   status: "PENDING" | "COUNTERED" | "CONFIRMED" | "DECLINED" | "CANCELLED";
   counterFee: number | null;
   counterStartTime: string | null;
@@ -21,7 +23,7 @@ type Booking = {
   cancelledBy: string | null;
   cancelReason: string | null;
   venue: { id: string; name: string; city: string; state: string; address: string };
-  artist: { id: string; name: string; city: string | null; genres: string[] };
+  artist: { id: string; name: string; city: string | null; genres: string[]; imageUrl: string | null };
 };
 
 const STATUS: Record<Booking["status"], { label: string; cls: string }> = {
@@ -124,6 +126,19 @@ export default function BookingsList() {
           <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${s.cls}`}>{label}</span>
         </div>
 
+        {!isVenue && b.status === "CONFIRMED" && b.date.slice(0, 10) >= today && (
+          <p className={`mt-3 inline-flex items-center gap-1.5 text-xs font-medium ${b.eventId ? "text-emerald-700" : ""}`} style={b.eventId ? undefined : { color: "var(--muted)" }}>
+            {b.eventId ? <><CheckCircle2 className="w-3.5 h-3.5" /> Listed in the ConnectLive app. Share it with your fans.</> : "Not listed in the ConnectLive app."}
+          </p>
+        )}
+
+        {isVenue && b.status === "CONFIRMED" && b.date.slice(0, 10) >= today && b.eventId && (
+          <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+            <CheckCircle2 className="w-3.5 h-3.5" /> Listed in the ConnectLive app ·{" "}
+            <Link href="/events" className="underline hover:text-emerald-800">edit on Events</Link>
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-2 mt-4">
           {!isVenue && b.status === "PENDING" && (
             <>
@@ -182,7 +197,7 @@ export default function BookingsList() {
       {notice && <Alert kind="info">{notice}</Alert>}
 
       <h2 className="text-sm font-semibold mb-3" style={{ color: "var(--muted)" }}>Open requests ({open.length})</h2>
-      {open.length === 0 ? <Card><p className="text-sm" style={{ color: "var(--muted)" }}>{isVenue ? "No open requests. Find a musician to send one." : "No new requests right now."}</p></Card> : open.map(row)}
+      {open.length === 0 ? <Card><p className="text-sm" style={{ color: "var(--muted)" }}>{isVenue ? "No open requests. Find a performer to send one." : "No new requests right now."}</p></Card> : open.map(row)}
 
       <h2 className="text-sm font-semibold mb-3 mt-8" style={{ color: "var(--muted)" }}>Confirmed shows ({confirmed.length})</h2>
       {confirmed.length === 0 ? <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No upcoming confirmed shows.</p></Card> : confirmed.map(row)}

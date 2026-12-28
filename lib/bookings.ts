@@ -50,23 +50,13 @@ export function describe(b: Pick<Booking, "date" | "startTime" | "offeredFee">, 
 
 type Full = Booking & { venue: Venue & { owner: User }; artist: Artist & { owner: User } };
 
-/** On confirmation: add the show to the musician's calendar and the venue's events (which syncs to the app). */
-export async function createShowForBooking(b: Full) {
-  const event = await db.event.create({
-    data: {
-      venueId: b.venueId,
-      title: `Live music: ${b.artist.name}`,
-      description: b.artist.bio ? b.artist.bio.slice(0, 500) : null,
-      date: b.date,
-      startTime: b.startTime,
-      endTime: b.endTime,
-      imageUrl: b.artist.imageUrl,
-      eventType: "Live Music",
-      category: "Music",
-      businessType: b.venue.businessType,
-      experienceCategory: b.venue.experienceCategory,
-    },
-  });
+/**
+ * On confirmation: add the show to the performer's calendar and publish it to
+ * the venue's events, which syncs to the ConnectLive app straight away. The
+ * listing is written from the gig name and the performer's profile; the venue
+ * can edit it later on its Events page. Returns the event id.
+ */
+export async function createShowForBooking(b: Full, gigTitle?: string | null): Promise<string> {
   await db.gig.upsert({
     where: { bookingId: b.id },
     create: {
@@ -81,6 +71,43 @@ export async function createShowForBooking(b: Full) {
     },
     update: { status: "UPCOMING", date: b.date, startTime: b.startTime, endTime: b.endTime },
   });
+  const listing = draftListing(b, gigTitle);
+  return publishShowForBooking(b, { title: listing.title, description: listing.description, coverCharge: null, useArtistPhoto: true });
+}
+
+/** The listing for a confirmed show: the gig name (or performer at venue) and the performer's bio. */
+export function draftListing(b: { artist: Pick<Artist, "name" | "bio" | "genres">; venue: Pick<Venue, "name"> }, gigTitle?: string | null) {
+  const genres = b.artist.genres.slice(0, 2).join(" and ");
+  return {
+    title: gigTitle || `${b.artist.name} live at ${b.venue.name}`,
+    description:
+      (b.artist.bio ? b.artist.bio.slice(0, 500) : `Live ${genres ? genres.toLowerCase() + " " : ""}music from ${b.artist.name}.`) +
+      `\n\nCatch ${b.artist.name} live at ${b.venue.name}.`,
+  };
+}
+
+/** Create the show's event and send it to the app. */
+export async function publishShowForBooking(
+  b: Full,
+  input: { title: string; description: string | null; coverCharge: number | null; useArtistPhoto: boolean },
+) {
+  const event = await db.event.create({
+    data: {
+      venueId: b.venueId,
+      title: input.title,
+      description: input.description,
+      date: b.date,
+      startTime: b.startTime,
+      endTime: b.endTime,
+      coverCharge: input.coverCharge,
+      imageUrl: input.useArtistPhoto ? b.artist.imageUrl : null,
+      eventType: "Live Music",
+      category: "Music",
+      businessType: b.venue.businessType,
+      experienceCategory: b.venue.experienceCategory,
+    },
+  });
+  await db.booking.update({ where: { id: b.id }, data: { eventId: event.id } });
   syncEventToMySQL(event, b.venue).catch((err) => console.error("[bookings] event sync failed:", err));
   return event.id;
 }
