@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RefreshCw, ShieldOff, ShieldCheck, Loader2, Trash2, Pencil, X, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 type Venue = {
   id: string;
@@ -192,10 +193,15 @@ export function AdminVenueActions({ venue }: { venue: Venue }) {
       )}
       <div className="flex items-center gap-2">
         {msg && <span className="text-xs text-purple-600 font-medium">{msg}</span>}
+        {/* Full venue settings, the same form the owner uses (hours, photo, category…) */}
+        <Link href={`/admin/venues/${venue.id}/edit`}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:opacity-90 transition-opacity">
+          <Pencil className="w-4 h-4" /> Edit venue settings
+        </Link>
         <button onClick={() => setEditing(true)} disabled={deleting}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium border transition-all hover:bg-purple-50 hover:border-purple-300 hover:text-purple-600 disabled:opacity-50"
           style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
-          <Pencil className="w-4 h-4" /> Edit
+          Quick edit
         </button>
         <button onClick={syncToMySQL} disabled={syncing || deleting}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium border transition-all hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 disabled:opacity-50"

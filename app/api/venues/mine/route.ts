@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { geocodeAddress } from "@/lib/geo";
 import { syncVenueToMySQL } from "@/lib/mysql-sync";
+import { updateVenueSettings } from "@/lib/venue-settings";
 
 export async function GET() {
   const session = await auth();
@@ -96,49 +97,7 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const body = await req.json();
-    const { ownerId: _o, id: _i, createdAt: _c, ...updateData } = body;
-
-    // Keep type in sync with businessType
-    if (updateData.businessType) {
-      updateData.type = updateData.businessType;
-    }
-
-    const addressFields = ["address", "city", "state", "zip"];
-    const addressChanged = addressFields.some((f) => updateData[f] !== undefined);
-
-    if (addressChanged) {
-      const { lat, lng } = await geocodeAddress(
-        updateData.address ?? venue.address,
-        updateData.city ?? venue.city,
-        updateData.state ?? venue.state,
-        updateData.zip ?? venue.zip
-      );
-      updateData.lat = lat;
-      updateData.lng = lng;
-    }
-
-    const updated = await db.venue.update({
-      where: { id: venue.id },
-      data: updateData,
-    });
-
-    // Fetch incentives so the sync includes the latest set
-    const incentives = await db.incentive.findMany({
-      where: { venueId: venue.id },
-    });
-
-    // Sync to mobile app MySQL
-    try {
-      await syncVenueToMySQL({
-        ...updated,
-        businessHours: updated.businessHours as any,
-        incentives: incentives as any,
-      });
-    } catch (err) {
-      console.error("[mysql-sync] venue PATCH sync failed:", err);
-    }
-
+    const updated = await updateVenueSettings(venue, await req.json());
     return NextResponse.json(updated);
   } catch (err) {
     console.error("[venues/mine PATCH] Error:", err);
