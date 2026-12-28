@@ -115,7 +115,7 @@ export default function ArtistProfilePage() {
 
   return (
     <div className="p-8 max-w-2xl mx-auto">
-      <PageHeader title="Artist profile" subtitle="This is what venues see when they look for musicians to book, and what fans see in the ConnectLive app." />
+      <PageHeader title="Artist profile" subtitle="This is what venues see when they look for performers to book." />
       {error && <Alert kind="error">{error}</Alert>}
       {saved && <Alert kind="success">✓ Profile saved</Alert>}
 
@@ -131,13 +131,15 @@ export default function ArtistProfilePage() {
               <Label>Bio</Label>
               <textarea
                 value={form.bio}
-                onChange={(e) => set("bio", e.target.value)}
-                rows={4}
+                onChange={(e) => { set("bio", e.target.value); fitToText(e.target); }}
+                ref={(el) => { if (el) fitToText(el); }}
+                rows={8}
                 maxLength={1500}
                 placeholder="Your sound, your story, where you've played…"
-                className={inputCls}
-                style={inputStyle}
+                className={`${inputCls} resize-y leading-relaxed`}
+                style={{ ...inputStyle, minHeight: "12rem" }}
               />
+              <p className="text-xs text-right mt-1" style={{ color: "var(--muted)" }}>{form.bio.length} / 1500</p>
             </div>
             <div>
               <Label>Photo</Label>
@@ -240,4 +242,10 @@ export default function ArtistProfilePage() {
       </form>
     </div>
   );
+}
+
+/** Grow the bio box to show the whole text, so nothing is hidden behind a scrollbar. */
+function fitToText(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight + 2}px`;
 }
