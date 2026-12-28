@@ -87,7 +87,10 @@ export default function VenueGigsPage() {
 
   if (!posts) return <Spinner />;
   const open = posts.filter((p) => p.status === "OPEN" && p.date.slice(0, 10) >= today());
-  const closed = posts.filter((p) => !open.includes(p)).reverse();
+  // A filled gig is a confirmed booking (shown under Bookings with the gig's
+  // name), so it isn't repeated here. Only cancelled or expired gigs remain.
+  const filled = posts.filter((p) => p.status === "FILLED").length;
+  const closed = posts.filter((p) => !open.includes(p) && p.status !== "FILLED").reverse();
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
@@ -210,26 +213,32 @@ export default function VenueGigsPage() {
         );
       })}
 
+      {filled > 0 && (
+        <p className="text-sm mt-6" style={{ color: "var(--muted)" }}>
+          {filled} filled gig{filled === 1 ? " is" : "s are"} now in{" "}
+          <Link href="/bookings" className="text-purple-600 hover:text-purple-700 font-medium">Bookings</Link>, under the gig&apos;s name.
+        </p>
+      )}
+
       {closed.length > 0 && (
-        <>
-          <h2 className="text-sm font-semibold mb-3 mt-8" style={{ color: "var(--muted)" }}>Filled, cancelled and past</h2>
-          {closed.map((p) => {
-            const booked = p.applications.find((a) => a.status === "ACCEPTED");
-            return (
+        <details className="mt-6">
+          <summary className="text-sm font-semibold cursor-pointer select-none" style={{ color: "var(--muted)" }}>Cancelled and expired gigs ({closed.length})</summary>
+          <div className="mt-3">
+            {closed.map((p) => (
               <Card key={p.id}>
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
                     <p className="font-semibold" style={{ color: "var(--fg)" }}>{p.title}</p>
-                    <p className="text-sm" style={{ color: "var(--muted)" }}>{fmtDate(p.date)} · {fmtTime(p.startTime)}{booked ? ` · ${booked.artist.name}` : ""}</p>
+                    <p className="text-sm" style={{ color: "var(--muted)" }}>{fmtDate(p.date)} · {fmtTime(p.startTime)}</p>
                   </div>
-                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${p.status === "FILLED" ? "bg-emerald-50 text-emerald-700" : p.status === "CANCELLED" ? "bg-red-50 text-red-600" : "bg-gray-100 text-gray-600"}`}>
-                    {p.status === "FILLED" ? "Booked" : p.status === "CANCELLED" ? "Cancelled" : "Expired"}
+                  <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${p.status === "CANCELLED" ? "bg-red-50 text-red-600" : "bg-gray-100 text-gray-600"}`}>
+                    {p.status === "CANCELLED" ? "Cancelled" : "Expired"}
                   </span>
                 </div>
               </Card>
-            );
-          })}
-        </>
+            ))}
+          </div>
+        </details>
       )}
     </div>
   );

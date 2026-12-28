@@ -3,3 +3,7 @@
 connectlive-updates/
 .vercel
 .env*
+
+# Installed packages and build output: never commit these
+node_modules/
+.next/

@@ -13,6 +13,7 @@ type Booking = {
   setLength: string | null;
   offeredFee: number | null;
   message: string | null;
+  gigTitle: string | null;
   status: "PENDING" | "COUNTERED" | "CONFIRMED" | "DECLINED" | "CANCELLED";
   counterFee: number | null;
   counterStartTime: string | null;
@@ -88,8 +89,20 @@ export default function BookingsList() {
       <Card key={b.id}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0">
-            <p className="font-semibold" style={{ color: "var(--fg)" }}>{other}</p>
-            <p className="text-xs" style={{ color: "var(--muted)" }}>{where}</p>
+            {b.gigTitle ? (
+              <>
+                <p className="font-semibold" style={{ color: "var(--fg)" }}>{b.gigTitle}</p>
+                <p className="text-sm" style={{ color: "var(--fg)" }}>{isVenue ? "Performer" : "Venue"}: <span className="font-medium">{other}</span></p>
+              </>
+            ) : (
+              <p className="font-semibold" style={{ color: "var(--fg)" }}>{other}</p>
+            )}
+            <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>
+              {where}
+              <span className={`ml-2 inline-block px-1.5 py-px rounded text-[10px] font-semibold uppercase tracking-wide align-middle ${b.gigTitle ? "bg-amber-50 text-amber-700" : "bg-gray-100 text-gray-500"}`}>
+                {b.gigTitle ? "Posted gig" : "Direct request"}
+              </span>
+            </p>
             <p className="text-sm mt-2" style={{ color: "var(--fg)" }}>
               {fmtDate(b.date)} · {fmtTime(b.startTime)}{b.endTime ? `–${fmtTime(b.endTime)}` : ""}
               {b.setLength ? ` · ${b.setLength}` : ""}

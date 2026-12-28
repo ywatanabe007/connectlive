@@ -23,7 +23,17 @@ export async function GET() {
     },
     orderBy: [{ date: "asc" }],
   });
-  return NextResponse.json({ side: venue ? "VENUE" : "ARTIST", bookings });
+  // Bookings made by picking a gig applicant carry the gig's name, so the show
+  // has a title on the Bookings page (and the gig doesn't need its own entry).
+  const gigs = await db.gigPost.findMany({
+    where: { bookingId: { in: bookings.map((b) => b.id) } },
+    select: { bookingId: true, title: true },
+  });
+  const gigTitle = new Map(gigs.map((g) => [g.bookingId, g.title]));
+  return NextResponse.json({
+    side: venue ? "VENUE" : "ARTIST",
+    bookings: bookings.map((b) => ({ ...b, gigTitle: gigTitle.get(b.id) ?? null })),
+  });
 }
 
 /** A venue sends a booking request to a musician. */
