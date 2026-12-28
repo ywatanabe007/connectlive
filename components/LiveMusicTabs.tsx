@@ -7,7 +7,7 @@ import { Search, Megaphone, Handshake } from "lucide-react";
 
 const tabs = [
   { href: "/musicians", label: "Find performers", icon: Search, badge: null },
-  { href: "/gigs", label: "Posted gigs", icon: Megaphone, badge: "gigs" },
+  { href: "/gigs", label: "Open gigs", icon: Megaphone, badge: "gigs" },
   { href: "/bookings", label: "Bookings", icon: Handshake, badge: "bookings" },
 ] as const;
 

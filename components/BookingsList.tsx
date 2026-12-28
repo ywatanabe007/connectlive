@@ -100,7 +100,7 @@ export default function BookingsList() {
             <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>
               {where}
               <span className={`ml-2 inline-block px-1.5 py-px rounded text-[10px] font-semibold uppercase tracking-wide align-middle ${b.gigTitle ? "bg-amber-50 text-amber-700" : "bg-gray-100 text-gray-500"}`}>
-                {b.gigTitle ? "Posted gig" : "Direct request"}
+                {b.gigTitle ? "From open gig" : "Direct request"}
               </span>
             </p>
             <p className="text-sm mt-2" style={{ color: "var(--fg)" }}>
@@ -174,7 +174,7 @@ export default function BookingsList() {
   return (
     <div className={`p-8 mx-auto ${isVenue ? "max-w-5xl" : "max-w-3xl"}`}>
       {isVenue ? (
-        <LiveMusicTabs description="Every request you've sent and every confirmed show, whether it came from a request or a posted gig. You pay performers directly." />
+        <LiveMusicTabs description="Every request you've sent and every confirmed show, whether it came from a request or one of your open gigs. You pay performers directly." />
       ) : (
         <PageHeader title="Bookings" subtitle="Requests from venues and your confirmed shows. Venues pay you directly as agreed." />
       )}
