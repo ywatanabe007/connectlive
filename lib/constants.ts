@@ -302,6 +302,11 @@ export const PERFORMER_STYLE_GROUPS = [
 export const PERFORMER_STYLES = PERFORMER_STYLE_GROUPS.flatMap((g) => g.styles as readonly string[]);
 export const MUSIC_GENRES = PERFORMER_STYLES;
 
+/** Which kind of act a style belongs to (Music, Comedy, …). */
+export function typeOfStyle(style: string): string | null {
+  return PERFORMER_STYLE_GROUPS.find((g) => (g.styles as readonly string[]).includes(style))?.group ?? null;
+}
+
 export const GROUP_SIZES = ["Solo", "Duo", "Trio", "Band (4+)", "Group / Troupe (4+)", "DJ"] as const;
 
 /** Upload limits for music samples. */

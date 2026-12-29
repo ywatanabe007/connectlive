@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { User, Music, CalendarDays, Handshake, Megaphone } from "lucide-react";
+import { LayoutDashboard, User, Music, CalendarDays, Handshake, Megaphone } from "lucide-react";
 
 const navItems = [
+  { href: "/artist/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/artist", icon: User, label: "Profile", exact: true },
   { href: "/artist/samples", icon: Music, label: "Audio samples" },
   { href: "/artist/calendar", icon: CalendarDays, label: "Calendar" },

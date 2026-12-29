@@ -6,7 +6,7 @@ type SessionUser = { role?: string; isAdmin?: boolean };
 /** Where each kind of account lands after signing in. */
 function homeFor(user: SessionUser | undefined): string {
   if (user?.role === "VENUE_OWNER") return "/dashboard";
-  if (user?.role === "MUSICIAN") return "/artist";
+  if (user?.role === "MUSICIAN") return "/artist/dashboard";
   if (user?.role === "ADMIN" || user?.isAdmin) return "/admin";
   return "/onboarding";
 }

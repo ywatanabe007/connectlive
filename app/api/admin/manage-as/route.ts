@@ -26,7 +26,7 @@ export async function POST(req: Request) {
 
   console.log(`[manage-as] ${user?.email} started managing ${target.email} (${target.role})`);
   await unstable_update({ manageAs: target.id } as never);
-  return NextResponse.json({ redirect: target.role === "MUSICIAN" ? "/artist" : "/dashboard" });
+  return NextResponse.json({ redirect: target.role === "MUSICIAN" ? "/artist/dashboard" : "/dashboard" });
 }
 
 /** Stop managing and go back to the admin's own view. */

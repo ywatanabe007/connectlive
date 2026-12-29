@@ -30,7 +30,7 @@ export default async function VenueLayout({ children }: { children: React.ReactN
   const role = (session?.user as { role?: string })?.role;
 
   if (!session) redirect("/login");
-  if (role === "MUSICIAN") redirect("/artist");
+  if (role === "MUSICIAN") redirect("/artist/dashboard");
   if (role !== "VENUE_OWNER") redirect("/onboarding");
   const status = await getAccountStatus(session.user!.id!);
   // An admin using "Manage as" sees a banner with a way back to the admin view.

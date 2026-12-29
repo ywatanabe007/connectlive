@@ -10,10 +10,6 @@ export function stylesOfType(type: string): readonly string[] {
   return PERFORMER_STYLE_GROUPS.find((g) => g.group === type)?.styles ?? [];
 }
 
-/** Which kind of act a style belongs to. */
-export function typeOfStyle(style: string): string | null {
-  return PERFORMER_STYLE_GROUPS.find((g) => (g.styles as readonly string[]).includes(style))?.group ?? null;
-}
 
 const chip = (on: boolean) =>
   `px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${on ? "bg-purple-600 border-purple-600 text-white" : "hover:border-purple-400"}`;
