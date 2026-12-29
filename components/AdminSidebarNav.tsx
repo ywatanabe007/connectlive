@@ -7,7 +7,7 @@ import { LayoutDashboard, Building2, Tag, BarChart2, Users, Database, Music, Meg
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/venues", label: "Venues", icon: Building2 },
-  { href: "/admin/artists", label: "Musicians", icon: Music },
+  { href: "/admin/artists", label: "Performers", icon: Music },
   { href: "/admin/gigs", label: "Gigs", icon: Megaphone },
   { href: "/admin/incentives", label: "Incentives", icon: Tag },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart2 },

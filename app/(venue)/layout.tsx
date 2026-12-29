@@ -1,8 +1,10 @@
 import { auth, signOut } from "@/auth";
 import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
 import { SidebarNav } from "@/components/SidebarNav";
 import { LogOut } from "lucide-react";
 import { AccountStatusBanner, getAccountStatus } from "@/components/AccountStatusBanner";
+import { ManagingBanner } from "@/components/ManageAs";
 
 async function SignOutForm() {
   async function handleSignOut() {
@@ -31,6 +33,9 @@ export default async function VenueLayout({ children }: { children: React.ReactN
   if (role === "MUSICIAN") redirect("/artist");
   if (role !== "VENUE_OWNER") redirect("/onboarding");
   const status = await getAccountStatus(session.user!.id!);
+  // An admin using "Manage as" sees a banner with a way back to the admin view.
+  const managedBy = (session.user as { managedBy?: string | null }).managedBy ?? null;
+  const managedName = managedBy ? (await db.venue.findUnique({ where: { ownerId: session.user!.id! }, select: { name: true } }))?.name ?? null : null;
 
   return (
     <div className="flex min-h-screen" style={{ background: "var(--bg)" }}>
@@ -63,6 +68,7 @@ export default async function VenueLayout({ children }: { children: React.ReactN
 
       {/* ── Main content ── */}
       <main className="flex-1 min-w-0 overflow-auto">
+        {managedBy && <ManagingBanner managedBy={managedBy} accountEmail={session.user!.email ?? ""} accountName={managedName} />}
         <AccountStatusBanner {...status} />
         {!status.suspended && children}
       </main>

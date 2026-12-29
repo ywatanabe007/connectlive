@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { getPool } from "@/lib/mysql-sync";
+import { getPool, removeEventFromMySQL } from "@/lib/mysql-sync";
 
 const VENUE_TABLE = process.env.MYSQL_VENUE_TABLE ?? "tbl_venues";
 
@@ -62,6 +62,10 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
     if (incentiveIds.length > 0) {
       await db.redemption.deleteMany({ where: { incentiveId: { in: incentiveIds } } });
     }
+    // Take the venue's events out of the app's database too
+    for (const e of user.venue.events) {
+      await removeEventFromMySQL(e.id).catch((err) => console.error("[admin/users DELETE] event removal failed:", err));
+    }
     await db.gigPost.deleteMany({ where: { venueId } });
     await db.booking.deleteMany({ where: { venueId } });
     await db.gig.updateMany({ where: { venueId }, data: { venueId: null } });
@@ -72,6 +76,14 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
 
   if (user.artist) {
     // Samples, gigs and open dates are removed with the artist (cascade).
+    // Their booked shows become venue events; remove those so the app doesn't
+    // list a performer who's no longer on the platform.
+    const shows = await db.booking.findMany({ where: { artistId: user.artist.id, eventId: { not: null } }, select: { eventId: true } });
+    for (const { eventId } of shows) {
+      await removeEventFromMySQL(eventId!).catch((err) => console.error("[admin/users DELETE] event removal failed:", err));
+      await db.event.delete({ where: { id: eventId! } }).catch(() => {});
+    }
+    await db.gigPost.updateMany({ where: { bookingId: { in: (await db.booking.findMany({ where: { artistId: user.artist.id }, select: { id: true } })).map((b) => b.id) } }, data: { status: "OPEN", bookingId: null } });
     await db.booking.deleteMany({ where: { artistId: user.artist.id } });
     await db.artist.delete({ where: { id: user.artist.id } });
   }

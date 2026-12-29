@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { AdminAddAccount } from "@/components/AdminAddAccount";
 import {
   MapPin, ChevronRight, CheckCircle, XCircle,
   Search, ChevronDown, ChevronUp, ExternalLink, Tag, RefreshCw,
@@ -582,9 +583,10 @@ export default function AdminVenuesPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
-      <div className="mb-6">
+      <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Venues</h1>
       </div>
+      <div className="mb-6"><AdminAddAccount kind="venue" /></div>
 
       <div className="flex gap-1 mb-6 p-1 rounded-xl w-fit" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
         {tabs.map(({ key, label, icon: Icon }) => (

@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { ManageAsButton } from "@/components/ManageAs";
+import { AdminRemoveButton } from "@/components/AdminAddAccount";
 import { Search, RefreshCw, Tag, Database, Building2, ChevronDown, ChevronUp, ChevronsUpDown, X } from "lucide-react";
 
 // ─── Partner Portal types ────────────────────────────────────────────────────
@@ -14,7 +16,7 @@ type PortalIncentive = {
   recurrence: string;
   status: "ACTIVE" | "PAUSED" | "EXPIRED";
   endAt: string;
-  venue: { id: string; name: string; city: string; state: string };
+  venue: { id: string; name: string; city: string; state: string; ownerId: string };
   _count: { redemptions: number };
 };
 
@@ -75,13 +77,14 @@ function PortalIncentivesTab() {
               <th className="text-center px-6 py-3 font-medium">Status</th>
               <th className="text-right px-6 py-3 font-medium">Redemptions</th>
               <th className="text-right px-6 py-3 font-medium">Ends</th>
+              <th className="px-6 py-3"></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} className="px-6 py-12 text-center" style={{ color: "var(--muted)" }}>Loading…</td></tr>
+              <tr><td colSpan={8} className="px-6 py-12 text-center" style={{ color: "var(--muted)" }}>Loading…</td></tr>
             ) : incentives.length === 0 ? (
-              <tr><td colSpan={7} className="px-6 py-12 text-center" style={{ color: "var(--muted)" }}>No incentives yet.</td></tr>
+              <tr><td colSpan={8} className="px-6 py-12 text-center" style={{ color: "var(--muted)" }}>No incentives yet.</td></tr>
             ) : incentives.map((inc) => (
               <tr key={inc.id} className="hover:bg-purple-50/20 transition-colors" style={{ borderBottom: "1px solid var(--border)" }}>
                 <td className="px-6 py-3">
@@ -106,6 +109,12 @@ function PortalIncentivesTab() {
                 <td className="px-6 py-3 text-right" style={{ color: "var(--fg)" }}>{inc._count.redemptions}</td>
                 <td className="px-6 py-3 text-right text-xs" style={{ color: "var(--muted)" }}>
                   {new Date(inc.endAt).toLocaleDateString()}
+                </td>
+                <td className="px-6 py-3">
+                  <div className="flex items-center gap-2 justify-end">
+                    <ManageAsButton userId={inc.venue.ownerId} label="Manage venue" />
+                    <AdminRemoveButton url={`/api/admin/incentives/${inc.id}`} what={`the incentive "${inc.title}"`} />
+                  </div>
                 </td>
               </tr>
             ))}

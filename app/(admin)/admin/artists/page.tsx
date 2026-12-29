@@ -1,6 +1,8 @@
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { AdminArtistActions } from "./AdminArtistActions";
+import { ManageAsButton } from "@/components/ManageAs";
+import { AdminAddAccount, AdminRemoveButton } from "@/components/AdminAddAccount";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +26,13 @@ export default async function AdminArtistsPage() {
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Musicians</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Performers</h1>
+      </div>
       <p className="mt-1 mb-6 text-sm" style={{ color: "var(--muted)" }}>
-        {artists.length} musician profiles · {pending} claim{pending === 1 ? "" : "s"} waiting for review. A claimed listing stays hidden from venues until you approve it.
+        {artists.length} performer profiles · {pending} claim{pending === 1 ? "" : "s"} waiting for review. A claimed listing stays hidden from venues until you approve it. Use <strong>Manage</strong> to edit a profile, samples, calendar or bookings on the performer&apos;s behalf.
       </p>
+      <div className="mb-6"><AdminAddAccount kind="performer" /></div>
       <div className="rounded-2xl border overflow-hidden" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
         <table className="w-full text-sm">
           <thead>
@@ -56,11 +61,17 @@ export default async function AdminArtistsPage() {
                     : !a.active ? <span style={{ color: "var(--muted)" }}>Hidden</span>
                     : <span className="text-emerald-700">Active</span>}
                 </td>
-                <td className="p-3"><AdminArtistActions id={a.id} claimStatus={a.claimStatus} active={a.active} /></td>
+                <td className="p-3">
+                  <div className="flex items-center gap-2 justify-end flex-wrap">
+                    <AdminArtistActions id={a.id} claimStatus={a.claimStatus} active={a.active} />
+                    <ManageAsButton userId={a.ownerId} />
+                    <AdminRemoveButton url={`/api/admin/users/${a.ownerId}`} what={`${a.name} and their account`} warning="Their samples, calendar and bookings are deleted, booked shows are taken off venues' events, and any gig they were booked for reopens. " />
+                  </div>
+                </td>
               </tr>
             ))}
             {artists.length === 0 && (
-              <tr><td colSpan={7} className="p-6 text-center text-sm" style={{ color: "var(--muted)" }}>No musicians have signed up yet.</td></tr>
+              <tr><td colSpan={7} className="p-6 text-center text-sm" style={{ color: "var(--muted)" }}>No performers yet.</td></tr>
             )}
           </tbody>
         </table>

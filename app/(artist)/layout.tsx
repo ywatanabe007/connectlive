@@ -4,6 +4,7 @@ import { ArtistSidebarNav } from "@/components/ArtistSidebarNav";
 import { db } from "@/lib/db";
 import { LogOut } from "lucide-react";
 import { AccountStatusBanner, getAccountStatus } from "@/components/AccountStatusBanner";
+import { ManagingBanner } from "@/components/ManageAs";
 
 async function SignOutForm() {
   async function handleSignOut() {
@@ -31,6 +32,9 @@ export default async function ArtistLayout({ children }: { children: React.React
   if (!session) redirect("/login");
   if (role !== "MUSICIAN") redirect("/");
   const status = await getAccountStatus(session.user!.id!);
+  // An admin using "Manage as" sees a banner with a way back to the admin view.
+  const managedBy = (session.user as { managedBy?: string | null }).managedBy ?? null;
+  const managedName = managedBy ? (await db.artist.findUnique({ where: { ownerId: session.user!.id! }, select: { name: true } }))?.name ?? null : null;
   const artist = await db.artist.findUnique({
     where: { ownerId: session.user!.id! },
     select: { claimStatus: true },
@@ -67,6 +71,7 @@ export default async function ArtistLayout({ children }: { children: React.React
 
       {/* ── Main content ── */}
       <main className="flex-1 min-w-0 overflow-auto">
+        {managedBy && <ManagingBanner managedBy={managedBy} accountEmail={session.user!.email ?? ""} accountName={managedName} />}
         <AccountStatusBanner {...status} />
         {artist?.claimStatus === "PENDING" && !status.suspended && (
           <div className="mx-8 mt-6 px-4 py-3 rounded-xl border border-purple-200 bg-purple-50 text-purple-800 text-sm">

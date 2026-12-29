@@ -8,7 +8,7 @@ export async function GET() {
   const incentives = await db.incentive.findMany({
     orderBy: { createdAt: "desc" },
     include: {
-      venue: { select: { id: true, name: true, city: true, state: true } },
+      venue: { select: { id: true, name: true, city: true, state: true, ownerId: true } },
       _count: { select: { redemptions: true } },
     },
   });
