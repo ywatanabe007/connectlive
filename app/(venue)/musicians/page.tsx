@@ -78,7 +78,7 @@ export default function MusiciansPage() {
       {error && !booking && <Alert kind="error">{error}</Alert>}
 
       <Card>
-        <form onSubmit={(e) => { e.preventDefault(); search(); }} className="grid grid-cols-2 md:grid-cols-7 gap-3 items-end">
+        <form onSubmit={(e) => { e.preventDefault(); search(); }} className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
           <div className="col-span-2"><Label>Name</Label><input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Performer or act" className={inputCls} style={inputStyle} /></div>
           <TypeStyleSelect
             type={filters.type}
@@ -91,7 +91,7 @@ export default function MusiciansPage() {
           <div><Label>City</Label><input value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} className={inputCls} style={inputStyle} /></div>
           <div><Label>Open on</Label><input type="date" min={today()} value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} className={inputCls} style={inputStyle} /></div>
           <div><Label>Budget up to ($)</Label><input type="number" min={0} value={filters.maxFee} onChange={(e) => setFilters({ ...filters, maxFee: e.target.value })} className={inputCls} style={inputStyle} /></div>
-          <div className="col-span-2 md:col-span-7"><button type="submit" className={primaryBtn}><Search className="w-4 h-4" /> Search</button></div>
+          <div><button type="submit" className={`${primaryBtn} w-full justify-center`}><Search className="w-4 h-4" /> Search</button></div>
         </form>
       </Card>
 
