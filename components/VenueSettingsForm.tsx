@@ -1,5 +1,7 @@
 "use client";
 
+import { PhotoCropper } from "@/components/PhotoCropper";
+
 import { useState, useEffect } from "react";
 import { Save, Building2, MapPin, Phone, Clock, Image, Upload, X } from "lucide-react";
 import {
@@ -65,6 +67,7 @@ export default function VenueSettingsForm({
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
@@ -121,46 +124,6 @@ export default function VenueSettingsForm({
     setSaving(false);
   }
 
-  async function resizeAndCrop(file: File): Promise<Blob> {
-    const TARGET_W = 1040;
-    const TARGET_H = 1000;
-    const TARGET_RATIO = TARGET_W / TARGET_H; // 1.04
-
-    return new Promise((resolve, reject) => {
-      const img = new window.Image();
-      img.onload = () => {
-        const srcRatio = img.width / img.height;
-
-        // Determine crop region (center crop to target ratio)
-        let cropW: number, cropH: number;
-        if (srcRatio > TARGET_RATIO) {
-          // Image is wider than needed — crop sides
-          cropH = img.height;
-          cropW = Math.round(img.height * TARGET_RATIO);
-        } else {
-          // Image is taller than needed — crop top/bottom
-          cropW = img.width;
-          cropH = Math.round(img.width / TARGET_RATIO);
-        }
-        const cropX = Math.round((img.width - cropW) / 2);
-        const cropY = Math.round((img.height - cropH) / 2);
-
-        const canvas = document.createElement("canvas");
-        canvas.width = TARGET_W;
-        canvas.height = TARGET_H;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, TARGET_W, TARGET_H);
-        canvas.toBlob(
-          (blob) => blob ? resolve(blob) : reject(new Error("Canvas export failed")),
-          "image/jpeg",
-          0.92
-        );
-      };
-      img.onerror = reject;
-      img.src = URL.createObjectURL(file);
-    });
-  }
-
   async function processImageFile(file: File) {
     setUploadError("");
 
@@ -177,22 +140,17 @@ export default function VenueSettingsForm({
       return;
     }
 
+    // Let the owner frame it first (the app shows venue photos at 1040×1000)
+    setCropFile(file);
+  }
+
+  async function uploadCropped(blob: Blob) {
+    setCropFile(null);
     setUploading(true);
-
-    // Auto crop + resize to 1040×1000 (1.04:1)
-    let uploadFile: File | Blob = file;
-    try {
-      uploadFile = await resizeAndCrop(file);
-    } catch {
-      setUploadError("Could not process image. Please try a different file.");
-      setUploading(false);
-      return;
-    }
-
     const fd = new FormData();
-    fd.append("file", uploadFile, "venue-image.jpg");
+    fd.append("file", blob, "venue-image.jpg");
     const res = await fetch("/api/upload", { method: "POST", body: fd });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setForm((prev) => ({ ...prev, imageUrl: data.url }));
     } else {
@@ -376,7 +334,7 @@ export default function VenueSettingsForm({
           {form.imageUrl && (
             <div className="mb-4 rounded-xl overflow-hidden border relative group" style={{ borderColor: "var(--border)" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={form.imageUrl} alt="Venue" className="w-full h-48 object-cover" />
+              <img src={form.imageUrl} alt="Venue" className="w-full aspect-[1040/1000] max-w-sm object-cover" />
               <button
                 type="button"
                 onClick={() => setForm({ ...form, imageUrl: "" })}
@@ -407,7 +365,7 @@ export default function VenueSettingsForm({
                   <span className="text-sm font-medium text-purple-600">
                     {form.imageUrl ? "Replace image" : "Upload venue image"}
                   </span>
-                  <span className="text-xs" style={{ color: "var(--muted)" }}>JPEG preferred · PNG or WebP ok · max 5 MB · auto-cropped to 1040 × 1000</span>
+                  <span className="text-xs" style={{ color: "var(--muted)" }}>JPEG, PNG or WebP · max 5 MB · at least 1040 × 1000 pixels works best · you can drag and zoom to frame it</span>
                 </>
               )}
             </div>
@@ -420,6 +378,10 @@ export default function VenueSettingsForm({
             />
           </label>
 
+          {cropFile && (
+            <PhotoCropper file={cropFile} aspect={1040 / 1000} output={{ width: 1040, height: 1000 }} seenBy="customers in the app"
+              onCancel={() => setCropFile(null)} onDone={uploadCropped} />
+          )}
           {uploadError && (
             <p className="mt-2 text-sm text-red-600">{uploadError}</p>
           )}

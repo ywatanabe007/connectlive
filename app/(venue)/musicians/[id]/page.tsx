@@ -67,7 +67,7 @@ export default async function PerformerProfilePage({
       <div className="rounded-2xl border overflow-hidden shadow-sm mb-4" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
         {a.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={a.imageUrl} alt={a.name} className="w-full h-64 object-cover" />
+          <img src={a.imageUrl} alt={a.name} className="w-full aspect-[3/2] object-cover" />
         ) : (
           <div className="w-full h-32 bg-gradient-to-r from-purple-600 to-fuchsia-500 flex items-center justify-center">
             <Music className="w-10 h-10 text-white/80" />

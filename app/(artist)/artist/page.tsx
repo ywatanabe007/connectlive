@@ -5,7 +5,7 @@ import { Save, Upload, X } from "lucide-react";
 import { GROUP_SIZES } from "@/lib/constants";
 import { StylePicker } from "@/components/StylePicker";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn } from "@/components/ui";
-import { shrinkImage } from "@/lib/shrink-image";
+import { PhotoCropper } from "@/components/PhotoCropper";
 
 type Profile = {
   name: string;
@@ -44,6 +44,7 @@ export default function ArtistProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -71,16 +72,12 @@ export default function ArtistProfilePage() {
     set("genres", form.genres.includes(g) ? form.genres.filter((x) => x !== g) : [...form.genres, g]);
   }
 
-  async function uploadPhoto(file: File) {
+  /** Upload the framed photo from the cropper. */
+  async function uploadPhoto(photo: Blob) {
+    setCropFile(null);
     setUploading(true);
     setError("");
     try {
-      let photo: Blob;
-      try {
-        photo = await shrinkImage(file);
-      } catch {
-        throw new Error("We couldn't read that photo. Please use a JPEG or PNG (iPhone HEIC photos may need converting).");
-      }
       const fd = new FormData();
       fd.append("file", photo, "performer-photo.jpg");
       const res = await fetch("/api/upload", { method: "POST", body: fd });
@@ -92,6 +89,19 @@ export default function ArtistProfilePage() {
     } finally {
       setUploading(false);
     }
+  }
+
+  /** A photo was chosen: open the cropper so the performer can frame it first. */
+  function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setError("Choose a photo (JPG or PNG).");
+    setError("");
+    // Make sure the browser can read it (iPhone HEIC photos often can't be read in Chrome)
+    const url = URL.createObjectURL(file);
+    const test = new Image();
+    test.onload = () => { URL.revokeObjectURL(url); setCropFile(file); };
+    test.onerror = () => { URL.revokeObjectURL(url); setError("We couldn't read that photo. Please use a JPG or PNG (iPhone HEIC photos may need converting)."); };
+    test.src = url;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -144,21 +154,31 @@ export default function ArtistProfilePage() {
             </div>
             <div>
               <Label>Photo</Label>
+              <p className="text-xs mb-2" style={{ color: "var(--muted)" }}>
+                A landscape photo works best (at least 1200 × 800 pixels). After choosing it you can drag and zoom to frame it.
+              </p>
               {form.imageUrl ? (
-                <div className="relative rounded-xl overflow-hidden border" style={{ borderColor: "var(--border)" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={form.imageUrl} alt="Artist" className="w-full h-48 object-cover" />
-                  <button type="button" onClick={() => set("imageUrl", "")} title="Remove photo" className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/50 text-white hover:bg-black/70">
-                    <X className="w-4 h-4" />
-                  </button>
+                <div>
+                  <div className="relative rounded-xl overflow-hidden border aspect-[3/2]" style={{ borderColor: "var(--border)" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={form.imageUrl} alt="Performer" className="w-full h-full object-cover" />
+                    <button type="button" onClick={() => set("imageUrl", "")} title="Remove photo" className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/50 text-white hover:bg-black/70">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <label className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-purple-600 hover:text-purple-700 cursor-pointer">
+                    <Upload className="w-4 h-4" /> {uploading ? "Uploading…" : "Replace photo"}
+                    <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { choosePhoto(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center gap-2 h-32 rounded-xl border-2 border-dashed cursor-pointer hover:border-purple-400 transition-colors" style={{ borderColor: "var(--border)" }}>
+                <label className="flex flex-col items-center justify-center gap-2 aspect-[3/2] max-h-56 w-full rounded-xl border-2 border-dashed cursor-pointer hover:border-purple-400 transition-colors" style={{ borderColor: "var(--border)" }}>
                   <Upload className="w-5 h-5" style={{ color: "var(--muted)" }} />
                   <span className="text-sm" style={{ color: "var(--muted)" }}>{uploading ? "Uploading…" : "Upload a photo (JPG or PNG)"}</span>
-                  <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
+                  <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { choosePhoto(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
               )}
+              {cropFile && <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={uploadPhoto} />}
             </div>
           </div>
         </Card>
