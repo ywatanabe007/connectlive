@@ -48,7 +48,9 @@ export default async function PerformerProfilePage({
     }),
   ]);
 
-  const back = from === "gigs" ? { href: "/gigs", label: "Back to your gigs" } : { href: "/musicians", label: "Back to Find performers" };
+  const back = from === "gigs" ? { href: "/gigs", label: "Back to open gigs" }
+    : from === "bookings" ? { href: "/bookings", label: "Back to bookings" }
+    : { href: "/musicians", label: "Back to Find performers" };
   const fee = fmtFee(a.feeMin, a.feeMax);
   const links = [
     ["Spotify", a.spotifyUrl], ["Apple Music", a.appleMusicUrl], ["YouTube", a.youtubeUrl],

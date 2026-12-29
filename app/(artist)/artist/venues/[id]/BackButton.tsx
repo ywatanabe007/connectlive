@@ -11,7 +11,7 @@ export function BackButton() {
       onClick={() => (window.history.length > 1 ? router.back() : router.push("/artist/gigs"))}
       className="inline-flex items-center gap-1.5 text-sm text-purple-600 hover:text-purple-700 font-medium mb-5"
     >
-      <ArrowLeft className="w-4 h-4" /> Back to open gigs
+      <ArrowLeft className="w-4 h-4" /> Back
     </button>
   );
 }

@@ -85,6 +85,9 @@ export default function BookingsList() {
 
   function row(b: Booking) {
     const other = isVenue ? b.artist.name : b.venue.name;
+    // The other side's profile: venues see the performer's, performers see the venue's
+    const otherHref = isVenue ? `/musicians/${b.artist.id}?from=bookings` : `/artist/venues/${b.venue.id}`;
+    const otherLink = <Link href={otherHref} className="font-medium hover:text-purple-700 hover:underline">{other}</Link>;
     const where = isVenue ? [b.artist.city, b.artist.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ") : `${b.venue.address}, ${b.venue.city}`;
     const s = STATUS[b.status];
     const rounds = (b.history ?? []).filter((h) => h.action === "requested" || h.action === "countered" || h.action === "applied").length;
@@ -100,10 +103,10 @@ export default function BookingsList() {
             {b.gigTitle ? (
               <>
                 <p className="font-semibold" style={{ color: "var(--fg)" }}>{b.gigTitle}</p>
-                <p className="text-sm" style={{ color: "var(--fg)" }}>{isVenue ? "Performer" : "Venue"}: <span className="font-medium">{other}</span></p>
+                <p className="text-sm" style={{ color: "var(--fg)" }}>{isVenue ? "Performer" : "Venue"}: {otherLink}</p>
               </>
             ) : (
-              <p className="font-semibold" style={{ color: "var(--fg)" }}>{other}</p>
+              <p className="font-semibold" style={{ color: "var(--fg)" }}><Link href={otherHref} className="hover:text-purple-700 hover:underline">{other}</Link></p>
             )}
             <p className="text-xs mt-0.5" style={{ color: "var(--muted)" }}>
               {where}
@@ -152,6 +155,9 @@ export default function BookingsList() {
         )}
 
         <div className="flex flex-wrap gap-2 mt-4">
+          <Link href={otherHref} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>
+            {isVenue ? "View performer profile" : "View venue"}
+          </Link>
           {!isVenue && b.status === "PENDING" && (
             <>
               <button disabled={busy === b.id} onClick={() => act(b.id, { action: "accept" })} className={primaryBtn}><Check className="w-4 h-4" /> Accept</button>
