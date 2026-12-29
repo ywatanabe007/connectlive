@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Send, X, Megaphone, Clock, MessageSquare, CheckCircle2, Play, Pause } from "lucide-react";
 import Link from "next/link";
 import { LiveMusicTabs } from "@/components/LiveMusicTabs";
-import { StyleOptions } from "@/components/StylePicker";
+import { TypeStyleSelect } from "@/components/StylePicker";
 import { Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, fmtFee, fmtDate } from "@/components/ui";
 
 type Artist = {
@@ -18,7 +18,7 @@ type Artist = {
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function MusiciansPage() {
-  const [filters, setFilters] = useState({ q: "", genre: "", city: "", date: "", maxFee: "" });
+  const [filters, setFilters] = useState({ q: "", type: "", genre: "", city: "", date: "", maxFee: "" });
   const [artists, setArtists] = useState<Artist[] | null>(null);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
@@ -78,19 +78,20 @@ export default function MusiciansPage() {
       {error && !booking && <Alert kind="error">{error}</Alert>}
 
       <Card>
-        <form onSubmit={(e) => { e.preventDefault(); search(); }} className="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+        <form onSubmit={(e) => { e.preventDefault(); search(); }} className="grid grid-cols-2 md:grid-cols-7 gap-3 items-end">
           <div className="col-span-2"><Label>Name</Label><input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Performer or act" className={inputCls} style={inputStyle} /></div>
-          <div>
-            <Label>Style</Label>
-            <select value={filters.genre} onChange={(e) => setFilters({ ...filters, genre: e.target.value })} className={inputCls} style={inputStyle}>
-              <option value="">Any</option>
-              <StyleOptions />
-            </select>
-          </div>
+          <TypeStyleSelect
+            type={filters.type}
+            style={filters.genre}
+            onChange={({ type, style }) => setFilters({ ...filters, type, genre: style })}
+            selectCls={inputCls}
+            selectStyle={inputStyle}
+            labels={(t) => <Label>{t}</Label>}
+          />
           <div><Label>City</Label><input value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} className={inputCls} style={inputStyle} /></div>
           <div><Label>Open on</Label><input type="date" min={today()} value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} className={inputCls} style={inputStyle} /></div>
           <div><Label>Budget up to ($)</Label><input type="number" min={0} value={filters.maxFee} onChange={(e) => setFilters({ ...filters, maxFee: e.target.value })} className={inputCls} style={inputStyle} /></div>
-          <div className="col-span-2 md:col-span-6"><button type="submit" className={primaryBtn}><Search className="w-4 h-4" /> Search</button></div>
+          <div className="col-span-2 md:col-span-7"><button type="submit" className={primaryBtn}><Search className="w-4 h-4" /> Search</button></div>
         </form>
       </Card>
 

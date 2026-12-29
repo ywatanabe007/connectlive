@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { Trash2, Upload, Music } from "lucide-react";
 import { MAX_SAMPLES_PER_ARTIST, MAX_SAMPLE_BYTES, SAMPLE_EXTENSIONS } from "@/lib/constants";
-import { StyleOptions } from "@/components/StylePicker";
+import { TypeStyleSelect } from "@/components/StylePicker";
 
 const EXT_TYPES: Record<string, string> = {
   mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", aif: "audio/aiff", aiff: "audio/aiff",
@@ -20,6 +20,7 @@ export default function SamplesPage() {
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
+  const [sampleType, setSampleType] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -119,12 +120,16 @@ export default function SamplesPage() {
               <Label>Title *</Label>
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Live at the Blue Note (excerpt)" className={inputCls} style={inputStyle} />
             </div>
-            <div>
-              <Label>Style</Label>
-              <select value={genre} onChange={(e) => setGenre(e.target.value)} className={inputCls} style={inputStyle}>
-                <option value="">Select…</option>
-                <StyleOptions />
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+            <TypeStyleSelect
+              type={sampleType}
+              style={genre}
+              onChange={({ type, style }) => { setSampleType(type); setGenre(style); }}
+              anyLabel="Select…"
+              selectCls={inputCls}
+              selectStyle={inputStyle}
+              labels={(t) => <Label>{t}</Label>}
+            />
             </div>
             <div>
               <Label>Audio file *</Label>

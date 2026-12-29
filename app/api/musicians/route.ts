@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { PERFORMER_STYLE_GROUPS } from "@/lib/constants";
 import { requireVenue, visibleArtistWhere } from "@/lib/artist";
 import type { Prisma } from "@prisma/client";
 
@@ -14,6 +15,7 @@ export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;
   const q = p.get("q")?.trim();
   const genre = p.get("genre")?.trim();
+  const type = p.get("type")?.trim();
   const city = p.get("city")?.trim();
   const date = p.get("date")?.trim();
   const maxFee = p.get("maxFee") ? Number(p.get("maxFee")) : null;
@@ -22,6 +24,11 @@ export async function GET(req: Request) {
   const and: Prisma.ArtistWhereInput[] = [];
   if (q) and.push({ name: { contains: q, mode: "insensitive" } });
   if (genre) and.push({ genres: { has: genre } });
+  // A kind of act with no specific style: any of that kind's styles
+  else if (type) {
+    const styles = PERFORMER_STYLE_GROUPS.find((g) => g.group === type)?.styles;
+    if (styles) and.push({ genres: { hasSome: [...styles] } });
+  }
   if (city) and.push({ city: { contains: city, mode: "insensitive" } });
   if (maxFee != null && Number.isFinite(maxFee)) and.push({ OR: [{ feeMin: null }, { feeMin: { lte: maxFee } }] });
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
