@@ -195,7 +195,7 @@ export default function VenueGigsPage() {
                     </div>
                     <span className="text-sm font-semibold text-purple-700">{a.fee != null ? `$${a.fee}` : fmtFee(a.artist.feeMin, a.artist.feeMax) ?? "Fee not given"}</span>
                   </div>
-                  {a.message && <p className="text-sm mt-2 italic" style={{ color: "var(--fg)" }}>“{a.message}”</p>}
+                  {a.message && <p className="text-sm mt-2 italic whitespace-pre-line" style={{ color: "var(--fg)" }}>“{a.message}”</p>}
                   {a.artist.samples.length > 0 && (
                     <div className="mt-3 grid sm:grid-cols-2 gap-2">
                       {a.artist.samples.map((s) => (
@@ -223,7 +223,7 @@ export default function VenueGigsPage() {
                   {counterFor === a.id && (
                     <div className="mt-3 grid grid-cols-3 gap-3">
                       <div><Label>Fee you&apos;ll pay ($)</Label><input type="number" min={0} value={counterForm.fee} onChange={(e) => setCounterForm({ ...counterForm, fee: e.target.value })} placeholder={a.fee != null ? String(a.fee) : ""} className={inputCls} style={inputStyle} /></div>
-                      <div className="col-span-2"><Label>Note</Label><input value={counterForm.note} onChange={(e) => setCounterForm({ ...counterForm, note: e.target.value })} placeholder="Our budget is $500 for a 3-hour set…" className={inputCls} style={inputStyle} /></div>
+                      <div className="col-span-2"><Label>Note</Label><textarea rows={3} maxLength={1000} value={counterForm.note} onChange={(e) => setCounterForm({ ...counterForm, note: e.target.value })} placeholder="Our budget is $500 for a 3-hour set…" className={`${inputCls} resize-y leading-relaxed`} style={inputStyle} /></div>
                       <div className="col-span-3 flex items-center gap-2">
                         <button disabled={busy === a.id || !counterForm.fee} onClick={() => counter(p.id, a.id)} className={primaryBtn}>Send counter offer</button>
                         <button onClick={() => setCounterFor(null)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>Cancel</button>

@@ -178,7 +178,7 @@ export default function BookingsList() {
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div><Label>{isVenue ? "Fee you'll pay ($)" : "Your fee ($)"}</Label><input type="number" min={0} value={counter.fee} onChange={(e) => setCounter({ ...counter, fee: e.target.value })} placeholder={String((b.status === "COUNTERED" ? b.counterFee : b.offeredFee) ?? "")} className={inputCls} style={inputStyle} /></div>
             <div><Label>Start time</Label><input type="time" value={counter.startTime} onChange={(e) => setCounter({ ...counter, startTime: e.target.value })} className={inputCls} style={inputStyle} /></div>
-            <div className="col-span-2"><Label>Note</Label><input value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} placeholder={isVenue ? "We can do $300 for two sets, or $350 if you can start at 7…" : "Happy to play, my rate for a 2-hour set is…"} className={inputCls} style={inputStyle} /></div>
+            <div className="col-span-2"><Label>Note</Label><textarea rows={3} maxLength={1000} value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} placeholder={isVenue ? "We can do $300 for two sets, or $350 if you can start at 7…" : "Happy to play, my rate for a 2-hour set is…"} className={`${inputCls} resize-y leading-relaxed`} style={inputStyle} /></div>
             <p className="col-span-2 text-xs" style={{ color: "var(--muted)" }}>Leave the time empty to keep it as is. They can accept, counter again, or decline.</p>
             <div className="col-span-2"><button disabled={busy === b.id} onClick={() => act(b.id, { action: "counter", ...counter })} className={primaryBtn}>Send counter offer</button></div>
           </div>

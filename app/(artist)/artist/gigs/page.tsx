@@ -137,6 +137,12 @@ export default function OpenGigsPage() {
               {app?.status === "NEGOTIATING" && (
                 <Link href="/artist/bookings" className={primaryBtn}>Review the venue&apos;s offer</Link>
               )}
+              {app && app.status !== "WITHDRAWN" && (app.fee != null || app.message) && (
+                <div className="w-full rounded-xl px-3 py-2 text-sm" style={{ background: "var(--bg)", color: "var(--fg)" }}>
+                  <p className="text-xs font-medium mb-0.5" style={{ color: "var(--muted)" }}>Your application{app.fee != null ? ` · $${app.fee}` : ""}</p>
+                  {app.message && <p className="whitespace-pre-line">{app.message}</p>}
+                </div>
+              )}
               {app?.status === "PENDING" && (
                 <button disabled={busy === p.id} onClick={() => withdraw(p.id)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><Undo2 className="w-4 h-4" /> Withdraw</button>
               )}
@@ -145,7 +151,11 @@ export default function OpenGigsPage() {
             {applyFor === p.id && (
               <div className="mt-4 grid grid-cols-3 gap-3">
                 <div><Label>Your fee ($)</Label><input type="number" min={0} value={form.fee} onChange={(e) => setForm({ ...form, fee: e.target.value })} className={inputCls} style={inputStyle} /></div>
-                <div className="col-span-2"><Label>Note to the venue</Label><input value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="What you'd play, how long, what you bring…" className={inputCls} style={inputStyle} /></div>
+                <div className="col-span-3">
+                  <Label>Note to the venue</Label>
+                  <textarea rows={4} maxLength={1000} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="What you'd play, how long, what you bring…" className={`${inputCls} resize-y leading-relaxed`} style={inputStyle} />
+                  <p className="text-xs text-right mt-1" style={{ color: "var(--muted)" }}>{form.message.length} / 1000</p>
+                </div>
                 <div className="col-span-3 flex gap-2">
                   <button disabled={busy === p.id} onClick={() => apply(p.id)} className={primaryBtn}>{busy === p.id ? "Sending…" : "Send application"}</button>
                   <button onClick={() => setApplyFor(null)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>Cancel</button>
