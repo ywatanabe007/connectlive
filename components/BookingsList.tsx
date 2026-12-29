@@ -131,7 +131,7 @@ export default function BookingsList() {
             {rounds > 1 && <NegotiationHistory b={b} isVenue={isVenue} />}
             {b.status === "CANCELLED" && b.cancelReason && (
               <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-                Cancelled by {b.cancelledBy === "VENUE" ? "the venue" : "the musician"}: “{b.cancelReason}”
+                Cancelled by {b.cancelledBy === "VENUE" ? "the venue" : "the performer"}: “{b.cancelReason}”
               </p>
             )}
           </div>
@@ -189,7 +189,7 @@ export default function BookingsList() {
             <p className="text-sm text-red-800 mb-3">
               Cancelling a confirmed booking counts against your account. The first time is a warning; a second cancellation removes you from the platform.
             </p>
-            <Label>Reason (shared with the {isVenue ? "musician" : "venue"})</Label>
+            <Label>Reason (shared with the {isVenue ? "performer" : "venue"})</Label>
             <input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} style={inputStyle} />
             <button disabled={busy === b.id || !reason.trim()} onClick={() => act(b.id, { action: "cancel", reason })} className="mt-3 inline-flex items-center gap-2 py-2 px-4 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50">
               Cancel this booking

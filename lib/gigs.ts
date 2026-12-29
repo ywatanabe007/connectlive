@@ -40,7 +40,7 @@ export async function notifyMusiciansOfGig(gig: GigPost, venue: Venue) {
         `${venue.name} posted a gig: ${describeGig(gig, venue)}.`,
         `Styles wanted: ${gig.genres.length ? gig.genres.join(", ") : "any"}.`,
         ...(gig.details ? [gig.details] : []),
-        "Apply from Open gigs in your musician portal.",
+        "Apply from Open gigs in your performer portal.",
       ],
       "/artist/gigs"
     );

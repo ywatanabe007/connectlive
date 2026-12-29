@@ -26,11 +26,11 @@ export async function POST(req: Request) {
 
     if (isMusician) {
       if (!artistName?.trim()) {
-        return NextResponse.json({ error: "Artist or band name is required." }, { status: 400 });
+        return NextResponse.json({ error: "Performer or act name is required." }, { status: 400 });
       }
       if (tosAccepted !== true) {
         return NextResponse.json(
-          { error: "You must accept the Terms of Service and confirm you own the music you upload." },
+          { error: "You must accept the Terms of Service and confirm you own the material you upload." },
           { status: 400 }
         );
       }

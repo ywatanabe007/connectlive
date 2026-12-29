@@ -40,7 +40,7 @@ export async function GET() {
   }
 
   const artist = await db.artist.findUnique({ where: { ownerId: session.user.id } });
-  if (!artist) return NextResponse.json({ error: "No venue or musician profile on this account." }, { status: 404 });
+  if (!artist) return NextResponse.json({ error: "No venue or performer profile on this account." }, { status: 404 });
 
   const posts = await db.gigPost.findMany({
     where: {

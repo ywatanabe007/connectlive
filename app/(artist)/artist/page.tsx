@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Save, Upload, X } from "lucide-react";
-import { MUSIC_GENRES, GROUP_SIZES } from "@/lib/constants";
+import { GROUP_SIZES } from "@/lib/constants";
+import { StylePicker } from "@/components/StylePicker";
 import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn } from "@/components/ui";
 import { shrinkImage } from "@/lib/shrink-image";
 
@@ -124,7 +125,7 @@ export default function ArtistProfilePage() {
           <h2 className="font-semibold mb-4" style={{ color: "var(--fg)" }}>About</h2>
           <div className="space-y-4">
             <div>
-              <Label>Artist or band name *</Label>
+              <Label>Performer, band or act name *</Label>
               <input value={form.name} onChange={(e) => set("name", e.target.value)} required className={inputCls} style={inputStyle} />
             </div>
             <div>
@@ -163,25 +164,9 @@ export default function ArtistProfilePage() {
         </Card>
 
         <Card>
-          <h2 className="font-semibold mb-1" style={{ color: "var(--fg)" }}>Genres</h2>
-          <p className="text-xs mb-3" style={{ color: "var(--muted)" }}>Pick all that fit. Venues filter by genre.</p>
-          <div className="flex flex-wrap gap-2">
-            {MUSIC_GENRES.map((g) => {
-              const on = form.genres.includes(g);
-              return (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => toggleGenre(g)}
-                  aria-pressed={on}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${on ? "bg-purple-600 border-purple-600 text-white" : "hover:border-purple-400"}`}
-                  style={on ? undefined : { borderColor: "var(--border)", color: "var(--fg)" }}
-                >
-                  {g}
-                </button>
-              );
-            })}
-          </div>
+          <h2 className="font-semibold mb-1" style={{ color: "var(--fg)" }}>What you perform</h2>
+          <p className="text-xs mb-3" style={{ color: "var(--muted)" }}>Pick all that fit: music styles, comedy, magic, dance, hosting and more. Venues search and post gigs by these.</p>
+          <StylePicker selected={form.genres} onToggle={toggleGenre} />
         </Card>
 
         <Card>

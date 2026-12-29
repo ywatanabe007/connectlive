@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { Trash2, Upload, Music } from "lucide-react";
-import { MUSIC_GENRES, MAX_SAMPLES_PER_ARTIST, MAX_SAMPLE_BYTES, SAMPLE_EXTENSIONS } from "@/lib/constants";
+import { MAX_SAMPLES_PER_ARTIST, MAX_SAMPLE_BYTES, SAMPLE_EXTENSIONS } from "@/lib/constants";
+import { StyleOptions } from "@/components/StylePicker";
 
 const EXT_TYPES: Record<string, string> = {
   mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", aif: "audio/aiff", aiff: "audio/aiff",
@@ -39,7 +40,7 @@ export default function SamplesPage() {
     if (!file || !title.trim()) return setError("Add a title and choose an audio file.");
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
     if (ext === "m4p") {
-      return setError("This is a copy-protected song bought from the iTunes Store (.m4p). It can't be played on the web, and only music you own the rights to can be uploaded. Upload your own recording as an MP3 or M4A instead.");
+      return setError("This is a copy-protected song bought from the iTunes Store (.m4p). It can't be played on the web, and only material you own the rights to can be uploaded. Upload your own recording as an MP3 or M4A instead.");
     }
     const looksLikeAudio = file.type.startsWith("audio/") || SAMPLE_EXTENSIONS.includes(ext);
     if (!looksLikeAudio) return setError("Choose an audio file (MP3, WAV, M4A, AIFF or FLAC).");
@@ -88,8 +89,8 @@ export default function SamplesPage() {
   return (
     <div className="p-8 max-w-2xl mx-auto">
       <PageHeader
-        title="Music samples"
-        subtitle={`Short clips venues can play before booking you. Up to ${MAX_SAMPLES_PER_ARTIST} samples, ${MAX_SAMPLE_BYTES / 1024 / 1024} MB each.`}
+        title="Audio samples"
+        subtitle={`Short audio clips venues can play before booking you: a song, a few minutes of your set, a comedy bit. Up to ${MAX_SAMPLES_PER_ARTIST} samples, ${MAX_SAMPLE_BYTES / 1024 / 1024} MB each.`}
       />
       {samples.length === 0 ? (
         <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No samples yet. Venues are much more likely to book an act they can hear, so add your best 1–3 minutes first.</p></Card>
@@ -119,10 +120,10 @@ export default function SamplesPage() {
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Live at the Blue Note (excerpt)" className={inputCls} style={inputStyle} />
             </div>
             <div>
-              <Label>Genre</Label>
+              <Label>Style</Label>
               <select value={genre} onChange={(e) => setGenre(e.target.value)} className={inputCls} style={inputStyle}>
                 <option value="">Select…</option>
-                {MUSIC_GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
+                <StyleOptions />
               </select>
             </div>
             <div>
@@ -159,7 +160,7 @@ export default function SamplesPage() {
               </label>
             </div>
             <p className="text-xs" style={{ color: "var(--muted)" }}>
-              Only upload music you own or have the rights to share, as you agreed when you signed up.
+              Only upload material you own or have the rights to share, as you agreed when you signed up.
             </p>
             {/* Shown right by the button: at the top of the page it was off-screen
                 and the button looked like it did nothing. */}

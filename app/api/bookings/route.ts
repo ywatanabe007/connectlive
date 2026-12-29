@@ -57,7 +57,7 @@ export async function POST(req: Request) {
   const b = await req.json();
   const startTime = clean(b.startTime);
   if (!b.artistId || !b.date || !startTime) {
-    return NextResponse.json({ error: "Musician, date and start time are required." }, { status: 400 });
+    return NextResponse.json({ error: "Performer, date and start time are required." }, { status: 400 });
   }
   const date = new Date(b.date);
   if (Number.isNaN(date.getTime()) || b.date < new Date().toISOString().slice(0, 10)) {
@@ -65,12 +65,12 @@ export async function POST(req: Request) {
   }
 
   const artist = await db.artist.findFirst({ where: { id: b.artistId, ...visibleArtistWhere }, include: { owner: true } });
-  if (!artist) return NextResponse.json({ error: "That musician isn't available for booking." }, { status: 404 });
+  if (!artist) return NextResponse.json({ error: "That performer isn't available for booking." }, { status: 404 });
 
   const duplicate = await db.booking.findFirst({
     where: { venueId: venue.id, artistId: artist.id, date, status: { in: ["PENDING", "COUNTERED", "CONFIRMED"] } },
   });
-  if (duplicate) return NextResponse.json({ error: "You already have a booking with this musician on that date." }, { status: 409 });
+  if (duplicate) return NextResponse.json({ error: "You already have a booking with this performer on that date." }, { status: 409 });
 
   const booking = await db.booking.create({
     data: {

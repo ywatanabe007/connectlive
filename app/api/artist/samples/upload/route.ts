@@ -25,7 +25,7 @@ export async function POST(request: Request) {
           where: { ownerId: session.user.id },
           select: { id: true, _count: { select: { samples: true } } },
         });
-        if (!artist) throw new Error("No musician profile on this account.");
+        if (!artist) throw new Error("No performer profile on this account.");
         if (artist._count.samples >= MAX_SAMPLES_PER_ARTIST) {
           throw new Error(`You can upload up to ${MAX_SAMPLES_PER_ARTIST} samples. Delete one to add another.`);
         }

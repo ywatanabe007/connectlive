@@ -55,7 +55,7 @@ export default async function ArtistLayout({ children }: { children: React.React
               <p className="font-bold text-sm leading-tight" style={{ color: "var(--fg)" }}>
                 ConnectLive
               </p>
-              <p className="text-xs" style={{ color: "var(--muted)" }}>Musician Portal</p>
+              <p className="text-xs" style={{ color: "var(--muted)" }}>Performer Portal</p>
             </div>
           </div>
         </div>

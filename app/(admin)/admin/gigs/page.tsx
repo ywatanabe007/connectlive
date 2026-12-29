@@ -43,8 +43,8 @@ export default async function AdminGigsPage() {
               const booked = p.applications.find((a) => a.status === "ACCEPTED");
               const pending = p.applications.filter((a) => a.status === "PENDING" || a.status === "NEGOTIATING");
               const past = p.date < today;
-              const status = p.status === "FILLED" ? "Booked" : p.status === "CANCELLED" ? "Cancelled" : past ? "Expired" : pending.length ? "Open" : "Needs musicians";
-              const cls = status === "Booked" ? "text-emerald-700" : status === "Needs musicians" ? "text-amber-700 font-semibold" : status === "Open" ? "text-purple-700" : "";
+              const status = p.status === "FILLED" ? "Booked" : p.status === "CANCELLED" ? "Cancelled" : past ? "Expired" : pending.length ? "Open" : "Needs performers";
+              const cls = status === "Booked" ? "text-emerald-700" : status === "Needs performers" ? "text-amber-700 font-semibold" : status === "Open" ? "text-purple-700" : "";
               return (
                 <tr key={p.id} className="border-t align-top" style={{ borderColor: "var(--border)" }}>
                   <td className="p-3 whitespace-nowrap" style={{ color: "var(--fg)" }}>{day(p.date)}<span className="block text-xs" style={{ color: "var(--muted)" }}>{p.startTime}{p.endTime ? `–${p.endTime}` : ""}</span></td>

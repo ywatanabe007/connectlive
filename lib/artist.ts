@@ -10,7 +10,7 @@ export async function requireArtist() {
   }
   const artist = await db.artist.findUnique({ where: { ownerId: session.user.id } });
   if (!artist) {
-    return { error: NextResponse.json({ error: "No musician profile on this account." }, { status: 404 }) } as const;
+    return { error: NextResponse.json({ error: "No performer profile on this account." }, { status: 404 }) } as const;
   }
   return { session, artist } as const;
 }

@@ -74,7 +74,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     if (booking.status !== "PENDING") return bad("This request can't be declined any more.");
     await db.booking.update({ where: { id }, data: { status: "DECLINED", history: addHistory(booking, side, "declined", clean(b.note)) } });
     await onEnded();
-    await toVenue(`${artistName} declined your booking request`, [`Declined: ${what}.`, ...(clean(b.note) ? [`Their note: "${clean(b.note)}"`] : []), "You can browse other musicians for that date."]);
+    await toVenue(`${artistName} declined your booking request`, [`Declined: ${what}.`, ...(clean(b.note) ? [`Their note: "${clean(b.note)}"`] : []), "You can browse other performers for that date."]);
     return NextResponse.json({ ok: true, status: "DECLINED" });
   }
 

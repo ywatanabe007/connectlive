@@ -277,13 +277,32 @@ export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
 // Musicians
 // ---------------------------------------------------------------------------
 
-export const MUSIC_GENRES = [
-  "Rock", "Pop", "Indie", "Alternative", "Jazz", "Blues", "R&B / Soul", "Hip-Hop", "Country",
-  "Folk / Acoustic", "Reggae", "Latin", "Electronic / DJ", "Funk", "Classical", "Metal",
-  "Punk", "Gospel", "World", "Covers", "Hawaiian", "Other",
+/**
+ * What a performer does, grouped for display. Music styles stay exactly as
+ * before so existing profiles and gigs keep their selections.
+ */
+export const PERFORMER_STYLE_GROUPS = [
+  {
+    group: "Music",
+    styles: [
+      "Rock", "Pop", "Indie", "Alternative", "Jazz", "Blues", "R&B / Soul", "Hip-Hop", "Country",
+      "Folk / Acoustic", "Reggae", "Latin", "Electronic / DJ", "Funk", "Classical", "Metal",
+      "Punk", "Gospel", "World", "Covers", "Hawaiian",
+    ],
+  },
+  { group: "Comedy", styles: ["Stand-up comedy", "Improv", "Comedy roast / Variety show"] },
+  { group: "Magic & variety", styles: ["Magic", "Mentalism", "Juggling / Circus", "Fire & flow arts", "Ventriloquism", "Balloon art"] },
+  { group: "Dance & theater", styles: ["Dance performance", "Hula / Polynesian", "Salsa / Latin dance", "Drag", "Burlesque", "Theater / Musical"] },
+  { group: "Hosts & spoken word", styles: ["Emcee / Host", "Trivia host", "Karaoke host", "Poetry / Spoken word", "Storytelling"] },
+  { group: "Art & kids", styles: ["Live painting", "Caricature artist", "Face painting", "Kids entertainment", "Puppetry"] },
+  { group: "Other", styles: ["Other"] },
 ] as const;
 
-export const GROUP_SIZES = ["Solo", "Duo", "Trio", "Band (4+)", "DJ"] as const;
+/** Every performer style as one flat list (kept under the old name for existing code). */
+export const PERFORMER_STYLES = PERFORMER_STYLE_GROUPS.flatMap((g) => g.styles as readonly string[]);
+export const MUSIC_GENRES = PERFORMER_STYLES;
+
+export const GROUP_SIZES = ["Solo", "Duo", "Trio", "Band (4+)", "Group / Troupe (4+)", "DJ"] as const;
 
 /** Upload limits for music samples. */
 export const MAX_SAMPLES_PER_ARTIST = 5;

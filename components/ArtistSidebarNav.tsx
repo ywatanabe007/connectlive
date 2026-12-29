@@ -6,7 +6,7 @@ import { User, Music, CalendarDays, Handshake, Megaphone } from "lucide-react";
 
 const navItems = [
   { href: "/artist", icon: User, label: "Profile", exact: true },
-  { href: "/artist/samples", icon: Music, label: "Music samples" },
+  { href: "/artist/samples", icon: Music, label: "Audio samples" },
   { href: "/artist/calendar", icon: CalendarDays, label: "Calendar" },
   { href: "/artist/gigs", icon: Megaphone, label: "Open gigs" },
   { href: "/artist/bookings", icon: Handshake, label: "Bookings" },

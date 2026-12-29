@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Check, X, Users, ExternalLink, MapPin, MessageSquare } from "lucide-react";
-import { MUSIC_GENRES } from "@/lib/constants";
+import { StylePicker } from "@/components/StylePicker";
 import { Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
 import { SamplePlayer } from "@/components/SamplePlayer";
 import Link from "next/link";
@@ -74,7 +74,7 @@ export default function VenueGigsPage() {
   }
 
   async function decide(postId: string, appId: string, action: "accept" | "decline") {
-    if (action === "accept" && !confirm("Book this musician? This confirms the booking and closes the gig to other applicants.")) return;
+    if (action === "accept" && !confirm("Book this performer? This confirms the booking and closes the gig to other applicants.")) return;
     setBusy(appId); setError(""); setNotice("");
     let res = await fetch(`/api/gig-posts/${postId}/applications/${appId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
     let d = await res.json();
@@ -85,7 +85,7 @@ export default function VenueGigsPage() {
       d = await res.json();
     }
     if (res.ok) {
-      if (action === "accept") setNotice("Booked! The show is now on your Events page and in the ConnectLive app, and it's listed under Bookings. Pay the musician directly as agreed.");
+      if (action === "accept") setNotice("Booked! The show is now on your Events page and listed under Bookings. Pay the performer directly as agreed.");
       await load();
     } else setError(d.error || "Something went wrong.");
     setBusy(null);
@@ -130,23 +130,12 @@ export default function VenueGigsPage() {
             <div><Label>Budget from ($)</Label><input type="number" min={0} value={form.budgetMin} onChange={(e) => setForm({ ...form, budgetMin: e.target.value })} placeholder="200" className={inputCls} style={inputStyle} /></div>
             <div><Label>Budget up to ($)</Label><input type="number" min={0} value={form.budgetMax} onChange={(e) => setForm({ ...form, budgetMax: e.target.value })} placeholder="400" className={inputCls} style={inputStyle} /></div>
             <div className="col-span-2">
-              <Label>Styles you&apos;re looking for</Label>
-              <div className="flex flex-wrap gap-2">
-                {MUSIC_GENRES.map((g) => {
-                  const on = form.genres.includes(g);
-                  return (
-                    <button key={g} type="button" onClick={() => toggleGenre(g)} aria-pressed={on}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${on ? "bg-purple-600 border-purple-600 text-white" : "hover:border-purple-400"}`}
-                      style={on ? undefined : { borderColor: "var(--border)", color: "var(--fg)" }}>
-                      {g}
-                    </button>
-                  );
-                })}
-              </div>
+              <Label>What kind of performer you&apos;re looking for</Label>
+              <StylePicker selected={form.genres} onToggle={toggleGenre} />
               <p className="text-xs mt-1.5" style={{ color: "var(--muted)" }}>Leave empty to welcome any style.</p>
             </div>
             <div className="col-span-2"><Label>Details</Label><textarea rows={3} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} placeholder="The crowd, the room, sound system, load-in, set length…" className={inputCls} style={inputStyle} /></div>
-            <p className="col-span-2 text-xs" style={{ color: "var(--muted)" }}>You pay the musician directly. ConnectLive doesn&apos;t handle payment.</p>
+            <p className="col-span-2 text-xs" style={{ color: "var(--muted)" }}>You pay the performer directly. ConnectLive doesn&apos;t handle payment.</p>
             <div className="col-span-2 flex gap-2">
               <button type="submit" disabled={busy === "new"} className={primaryBtn}>{busy === "new" ? "Posting…" : "Post gig"}</button>
               <button type="button" onClick={() => setShowForm(false)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>Cancel</button>
@@ -157,7 +146,7 @@ export default function VenueGigsPage() {
 
       <h2 className="text-sm font-semibold mb-3 mt-2" style={{ color: "var(--muted)" }}>Open gigs ({open.length})</h2>
       {open.length === 0 && !showForm && (
-        <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No open gigs. Post one and local musicians can apply.</p></Card>
+        <Card><p className="text-sm" style={{ color: "var(--muted)" }}>No open gigs. Post one and local performers can apply.</p></Card>
       )}
 
       {open.map((p) => {

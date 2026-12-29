@@ -53,7 +53,7 @@ export function AdminAddAccount({ kind }: { kind: "venue" | "performer" }) {
       </p>
       <div className="grid sm:grid-cols-2 gap-3">
         <input required type="email" placeholder={kind === "venue" ? "Owner's email" : "Performer's email"} value={f.email} onChange={(e) => set("email", e.target.value)} className={input} style={inputStyle} />
-        <input required placeholder={kind === "venue" ? "Venue name" : "Artist or band name"} value={f.name} onChange={(e) => set("name", e.target.value)} className={input} style={inputStyle} />
+        <input required placeholder={kind === "venue" ? "Venue name" : "Performer or act name"} value={f.name} onChange={(e) => set("name", e.target.value)} className={input} style={inputStyle} />
         {kind === "venue" && (
           <>
             <select value={f.businessType} onChange={(e) => set("businessType", e.target.value)} className={input} style={inputStyle}>

@@ -113,7 +113,7 @@ function SignupForm() {
       return;
     }
     if (isMusician && !tosAccepted) {
-      setError("Please accept the Terms of Service and confirm you own the music you upload.");
+      setError("Please accept the Terms of Service and confirm you own the material you upload.");
       setLoading(false);
       return;
     }
@@ -199,7 +199,7 @@ function SignupForm() {
               <div className="grid grid-cols-2 gap-2">
                 {([
                   { value: "VENUE", label: "Venue", sub: "Restaurant, bar, music venue…", Icon: Building2 },
-                  { value: "MUSICIAN", label: "Performer", sub: "Musician, band, DJ or other act", Icon: Music },
+                  { value: "MUSICIAN", label: "Performer", sub: "Musician, DJ, comedian, magician, dancer, host…", Icon: Music },
                 ] as const).map(({ value, label, sub, Icon }) => {
                   const active = partnerType === value;
                   return (
@@ -341,7 +341,7 @@ function SignupForm() {
                   />
                   <span>
                     I agree to the ConnectLive Terms of Service and confirm that I own, or have the rights to,
-                    all music I upload.
+                    all music, audio and other material I upload.
                   </span>
                 </label>
               </div>
