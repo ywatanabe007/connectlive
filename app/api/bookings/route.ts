@@ -75,7 +75,7 @@ export async function POST(req: Request) {
       setLength: clean(b.setLength),
       offeredFee: toInt(b.offeredFee),
       message: clean(b.message),
-      history: addHistory({ history: null }, "VENUE", "requested", clean(b.message)),
+      history: addHistory({ history: null }, "VENUE", "requested", clean(b.message), { fee: toInt(b.offeredFee), startTime }),
     },
   });
 

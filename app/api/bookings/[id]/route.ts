@@ -11,7 +11,11 @@ type RouteParams = { params: Promise<{ id: string }> };
 /**
  * Actions on a booking:
  *  musician: accept | decline | counter {fee, startTime, note} | cancel {reason}
- *  venue:    accept_counter | decline_counter | withdraw | cancel {reason}
+ *  venue:    accept_counter | decline_counter | counter {fee, startTime, note} | withdraw | cancel {reason}
+ *
+ * Negotiation goes back and forth with no limit: PENDING means the venue's
+ * offer (offeredFee/startTime) is waiting on the performer; COUNTERED means
+ * the performer's offer (counterFee/counterStartTime) is waiting on the venue.
  */
 export async function PATCH(req: Request, { params }: RouteParams) {
   const session = await auth();
@@ -42,7 +46,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     if (booking.status !== "PENDING") return bad("This request can't be accepted any more.");
     const confirmed = await db.booking.update({
       where: { id },
-      data: { status: "CONFIRMED", history: addHistory(booking, side, "accepted") },
+      data: { status: "CONFIRMED", history: addHistory(booking, side, "accepted", null, { fee: booking.offeredFee, startTime: booking.startTime }) },
       include: bookingInclude,
     });
     const eventId = await createShowForBooking(confirmed);
@@ -59,18 +63,49 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   }
 
   if (side === "ARTIST" && action === "counter") {
-    if (booking.status !== "PENDING") return bad("You can only counter a new request.");
+    if (booking.status !== "PENDING") return bad("It's the venue's turn to respond.");
     const counterFee = toInt(b.fee);
     const counterStartTime = clean(b.startTime);
     const counterNote = clean(b.note);
     if (counterFee == null && !counterStartTime) return bad("Suggest a different fee or start time.");
+    const fee = counterFee ?? booking.offeredFee;
+    const start = counterStartTime ?? booking.startTime;
     await db.booking.update({
       where: { id },
-      data: { status: "COUNTERED", counterFee, counterStartTime, counterNote, history: addHistory(booking, side, "countered", counterNote) },
+      data: {
+        status: "COUNTERED", counterFee: fee, counterStartTime: start, counterNote,
+        history: addHistory(booking, side, "countered", counterNote, { fee, startTime: start }),
+      },
     });
-    const terms = [counterFee != null ? `fee $${counterFee}` : null, counterStartTime ? `start ${counterStartTime}` : null].filter(Boolean).join(", ");
-    await toVenue(`${artistName} suggested different terms`, [`For ${what}, ${artistName} suggested: ${terms}.`, ...(counterNote ? [`Their note: "${counterNote}"`] : []), "Accept the new terms or decline them."]);
+    const terms = [fee != null ? `fee $${fee}` : null, `start ${start}`].filter(Boolean).join(", ");
+    await toVenue(`${artistName} suggested different terms`, [`For ${what}, ${artistName} suggested: ${terms}.`, ...(counterNote ? [`Their note: "${counterNote}"`] : []), "Accept, make a counter offer, or decline."]);
     return NextResponse.json({ ok: true, status: "COUNTERED" });
+  }
+
+  // ---- Venue answers the performer's counter with a new offer of its own ----
+  if (side === "VENUE" && action === "counter") {
+    if (booking.status !== "COUNTERED") return bad("It's the performer's turn to respond.");
+    const newFee = toInt(b.fee);
+    const newStart = clean(b.startTime);
+    const note = clean(b.note);
+    if (newFee == null && !newStart) return bad("Offer a different fee or start time.");
+    const fee = newFee ?? booking.counterFee ?? booking.offeredFee;
+    const start = newStart ?? booking.counterStartTime ?? booking.startTime;
+    const updated = await db.booking.update({
+      where: { id },
+      data: {
+        status: "PENDING", offeredFee: fee, startTime: start,
+        counterFee: null, counterStartTime: null, counterNote: null,
+        history: addHistory(booking, side, "countered", note, { fee, startTime: start }),
+      },
+      include: bookingInclude,
+    });
+    await toArtist(`${venueName} made a new offer`, [
+      `For ${describe(updated, venueName, artistName)}, ${venueName} is offering: ${[fee != null ? `fee $${fee}` : null, `start ${start}`].filter(Boolean).join(", ")}.`,
+      ...(note ? [`Their note: "${note}"`] : []),
+      "Accept, suggest different terms, or decline.",
+    ]);
+    return NextResponse.json({ ok: true, status: "PENDING" });
   }
 
   // ---- Venue responds to a counter offer ----
@@ -82,7 +117,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
         status: "CONFIRMED",
         offeredFee: booking.counterFee ?? booking.offeredFee,
         startTime: booking.counterStartTime ?? booking.startTime,
-        history: addHistory(booking, side, "accepted counter"),
+        history: addHistory(booking, side, "accepted", null, { fee: booking.counterFee ?? booking.offeredFee, startTime: booking.counterStartTime ?? booking.startTime }),
       },
       include: bookingInclude,
     });
@@ -94,7 +129,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
   if (side === "VENUE" && action === "decline_counter") {
     if (booking.status !== "COUNTERED") return bad("There's no counter offer to decline.");
-    await db.booking.update({ where: { id }, data: { status: "DECLINED", history: addHistory(booking, side, "declined counter") } });
+    await db.booking.update({ where: { id }, data: { status: "DECLINED", history: addHistory(booking, side, "declined", clean(b.note)) } });
     await toArtist(`${venueName} declined your counter offer`, [`The booking for ${what} won't go ahead.`]);
     return NextResponse.json({ ok: true, status: "DECLINED" });
   }

@@ -4,11 +4,15 @@ import { syncEventToMySQL, removeEventFromMySQL } from "@/lib/mysql-sync";
 import type { Booking, Venue, Artist, User } from "@prisma/client";
 
 export type Side = "VENUE" | "ARTIST";
-export type HistoryEntry = { at: string; by: Side; action: string; note?: string | null };
+export type HistoryEntry = { at: string; by: Side; action: string; note?: string | null; fee?: number | null; startTime?: string | null };
 
-export function addHistory(booking: Pick<Booking, "history">, by: Side, action: string, note?: string | null): HistoryEntry[] {
+/** Append to a booking's history. Offers record their terms so both sides can see the back-and-forth. */
+export function addHistory(
+  booking: Pick<Booking, "history">, by: Side, action: string, note?: string | null,
+  terms?: { fee?: number | null; startTime?: string | null },
+): HistoryEntry[] {
   const prev = Array.isArray(booking.history) ? (booking.history as HistoryEntry[]) : [];
-  return [...prev, { at: new Date().toISOString(), by, action, note: note ?? null }];
+  return [...prev, { at: new Date().toISOString(), by, action, note: note ?? null, ...(terms ? { fee: terms.fee ?? null, startTime: terms.startTime ?? null } : {}) }];
 }
 
 function baseUrl() {

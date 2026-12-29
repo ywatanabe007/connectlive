@@ -15,6 +15,7 @@ type Booking = {
   offeredFee: number | null;
   message: string | null;
   gigTitle: string | null;
+  history: { at: string; by: "VENUE" | "ARTIST"; action: string; note?: string | null; fee?: number | null; startTime?: string | null }[] | null;
   eventId: string | null;
   status: "PENDING" | "COUNTERED" | "CONFIRMED" | "DECLINED" | "CANCELLED";
   counterFee: number | null;
@@ -86,7 +87,12 @@ export default function BookingsList() {
     const other = isVenue ? b.artist.name : b.venue.name;
     const where = isVenue ? [b.artist.city, b.artist.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ") : `${b.venue.address}, ${b.venue.city}`;
     const s = STATUS[b.status];
-    const label = b.status === "PENDING" && !isVenue ? "New request" : b.status === "COUNTERED" && !isVenue ? "Waiting on venue" : s.label;
+    const rounds = (b.history ?? []).filter((h) => h.action === "requested" || h.action === "countered").length;
+    // Whose turn it is in the back-and-forth
+    const label =
+      b.status === "PENDING" ? (isVenue ? "Waiting for reply" : rounds > 1 ? "New offer · your turn" : "New request")
+      : b.status === "COUNTERED" ? (isVenue ? "Counter offer · your turn" : "Waiting on venue")
+      : s.label;
     return (
       <Card key={b.id}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -113,10 +119,16 @@ export default function BookingsList() {
             {b.message && <p className="text-sm mt-1 italic" style={{ color: "var(--muted)" }}>“{b.message}”</p>}
             {b.status === "COUNTERED" && (
               <p className="text-sm mt-2 px-3 py-2 rounded-lg bg-purple-50 text-purple-800">
-                Counter offer: {[b.counterFee != null ? `$${b.counterFee}` : null, b.counterStartTime ? `start ${fmtTime(b.counterStartTime)}` : null].filter(Boolean).join(", ")}
+                {isVenue ? `${b.artist.name}'s counter offer` : "Your counter offer"}: {[b.counterFee != null ? `$${b.counterFee}` : null, b.counterStartTime ? `start ${fmtTime(b.counterStartTime)}` : null].filter(Boolean).join(", ")}
                 {b.counterNote ? ` — “${b.counterNote}”` : ""}
               </p>
             )}
+            {b.status === "PENDING" && rounds > 1 && (
+              <p className="text-sm mt-2 px-3 py-2 rounded-lg bg-purple-50 text-purple-800">
+                {isVenue ? "Your latest offer" : `${b.venue.name}'s latest offer`}: {[b.offeredFee != null ? `$${b.offeredFee}` : null, `start ${fmtTime(b.startTime)}`].filter(Boolean).join(", ")}
+              </p>
+            )}
+            {rounds > 1 && <NegotiationHistory b={b} isVenue={isVenue} />}
             {b.status === "CANCELLED" && b.cancelReason && (
               <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
                 Cancelled by {b.cancelledBy === "VENUE" ? "the venue" : "the musician"}: “{b.cancelReason}”
@@ -150,6 +162,7 @@ export default function BookingsList() {
           {isVenue && b.status === "COUNTERED" && (
             <>
               <button disabled={busy === b.id} onClick={() => act(b.id, { action: "accept_counter" })} className={primaryBtn}><Check className="w-4 h-4" /> Accept new terms</button>
+              <button disabled={busy === b.id} onClick={() => setCounterFor(counterFor === b.id ? null : b.id)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><MessageSquare className="w-4 h-4" /> Make a counter offer</button>
               <button disabled={busy === b.id} onClick={() => act(b.id, { action: "decline_counter" })} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
             </>
           )}
@@ -163,9 +176,10 @@ export default function BookingsList() {
 
         {counterFor === b.id && (
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <div><Label>Your fee ($)</Label><input type="number" min={0} value={counter.fee} onChange={(e) => setCounter({ ...counter, fee: e.target.value })} className={inputCls} style={inputStyle} /></div>
+            <div><Label>{isVenue ? "Fee you'll pay ($)" : "Your fee ($)"}</Label><input type="number" min={0} value={counter.fee} onChange={(e) => setCounter({ ...counter, fee: e.target.value })} placeholder={String((b.status === "COUNTERED" ? b.counterFee : b.offeredFee) ?? "")} className={inputCls} style={inputStyle} /></div>
             <div><Label>Start time</Label><input type="time" value={counter.startTime} onChange={(e) => setCounter({ ...counter, startTime: e.target.value })} className={inputCls} style={inputStyle} /></div>
-            <div className="col-span-2"><Label>Note</Label><input value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} placeholder="Happy to play, my rate for a 2-hour set is…" className={inputCls} style={inputStyle} /></div>
+            <div className="col-span-2"><Label>Note</Label><input value={counter.note} onChange={(e) => setCounter({ ...counter, note: e.target.value })} placeholder={isVenue ? "We can do $300 for two sets, or $350 if you can start at 7…" : "Happy to play, my rate for a 2-hour set is…"} className={inputCls} style={inputStyle} /></div>
+            <p className="col-span-2 text-xs" style={{ color: "var(--muted)" }}>Leave the time empty to keep it as is. They can accept, counter again, or decline.</p>
             <div className="col-span-2"><button disabled={busy === b.id} onClick={() => act(b.id, { action: "counter", ...counter })} className={primaryBtn}>Send counter offer</button></div>
           </div>
         )}
@@ -209,5 +223,26 @@ export default function BookingsList() {
         </>
       )}
     </div>
+  );
+}
+
+/** The offers and replies so far, oldest first, so both sides can follow the negotiation. */
+function NegotiationHistory({ b, isVenue }: { b: Booking; isVenue: boolean }) {
+  const name = (by: "VENUE" | "ARTIST") => ((by === "VENUE") === isVenue ? "You" : by === "VENUE" ? b.venue.name : b.artist.name);
+  const verb: Record<string, string> = { requested: "offered", countered: "countered with", accepted: "accepted", "accepted counter": "accepted", declined: "declined", "declined counter": "declined", cancelled: "cancelled", "withdrew request": "withdrew the request" };
+  return (
+    <details className="mt-2">
+      <summary className="text-xs font-medium cursor-pointer select-none text-purple-700">Negotiation history ({(b.history ?? []).length})</summary>
+      <ol className="mt-2 space-y-1.5 border-l-2 pl-3" style={{ borderColor: "var(--border)" }}>
+        {(b.history ?? []).map((h, i) => (
+          <li key={i} className="text-xs" style={{ color: "var(--fg)" }}>
+            <span className="font-medium">{name(h.by)}</span> {verb[h.action] ?? h.action}
+            {h.fee != null || h.startTime ? <> {[h.fee != null ? `$${h.fee}` : null, h.startTime ? `start ${fmtTime(h.startTime)}` : null].filter(Boolean).join(", ")}</> : null}
+            {h.note ? <span style={{ color: "var(--muted)" }}> — “{h.note}”</span> : null}
+            <span className="block" style={{ color: "var(--muted)" }}>{new Date(h.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
