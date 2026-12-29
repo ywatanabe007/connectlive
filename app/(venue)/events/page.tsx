@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { eventTypesFor, eventCategoriesFor } from "@/lib/constants";
+import Link from "next/link";
 import { Plus, Calendar, Trash2, X, Pencil, Clock, ExternalLink } from "lucide-react";
 
 type Event = {
@@ -23,6 +24,7 @@ type Event = {
   incentiveHint: string | null;
   incentiveDesc: string | null;
   eventUrl: string | null;
+  performer?: { id: string; name: string; imageUrl: string | null; bookingStatus: string } | null;
 };
 
 const inputCls =
@@ -385,6 +387,21 @@ export default function EventsPage() {
                   <Clock className="w-3 h-3" />
                   <span>{formatDate(event.date, event.startTime, event.endTime)}</span>
                 </div>
+
+                {event.performer && (
+                  <div className="flex items-center gap-2 mt-2 text-sm" onClick={(e) => e.stopPropagation()}>
+                    {event.performer.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={event.performer.imageUrl} alt="" className="w-6 h-6 rounded-full object-cover" />
+                    ) : (
+                      <span className="w-6 h-6 rounded-full bg-fuchsia-100 text-fuchsia-700 text-xs font-semibold flex items-center justify-center">{event.performer.name.charAt(0).toUpperCase()}</span>
+                    )}
+                    <span style={{ color: "var(--fg)" }}>Performer: <span className="font-medium">{event.performer.name}</span></span>
+                    <Link href={`/musicians/${event.performer.id}?from=events`} className="text-xs font-semibold text-purple-600 hover:underline">View profile</Link>
+                    <span style={{ color: "var(--muted)" }}>·</span>
+                    <Link href="/bookings" className="text-xs font-semibold text-purple-600 hover:underline">Booking</Link>
+                  </div>
+                )}
 
                 {event.incentiveHint && (
                   <p className="text-xs font-medium mt-1" style={{ color: "var(--muted)" }}>

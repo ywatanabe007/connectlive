@@ -50,6 +50,7 @@ export default async function PerformerProfilePage({
 
   const back = from === "gigs" ? { href: "/gigs", label: "Back to open gigs" }
     : from === "bookings" ? { href: "/bookings", label: "Back to bookings" }
+    : from === "events" ? { href: "/events", label: "Back to events" }
     : { href: "/musicians", label: "Back to Find performers" };
   const fee = fmtFee(a.feeMin, a.feeMax);
   const links = [

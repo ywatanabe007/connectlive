@@ -20,7 +20,14 @@ export async function GET() {
     orderBy: { date: "asc" },
   });
 
-  return NextResponse.json(events);
+  // Events created from a performer booking carry the performer, so the venue
+  // can get back to their profile from the Events page.
+  const bookings = await db.booking.findMany({
+    where: { venueId: venue.id, eventId: { in: events.map((e) => e.id) } },
+    select: { eventId: true, status: true, artist: { select: { id: true, name: true, imageUrl: true } } },
+  });
+  const byEvent = new Map(bookings.map((b) => [b.eventId, { ...b.artist, bookingStatus: b.status }]));
+  return NextResponse.json(events.map((e) => ({ ...e, performer: byEvent.get(e.id) ?? null })));
 }
 
 export async function POST(req: Request) {
