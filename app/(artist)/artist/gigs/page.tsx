@@ -8,7 +8,7 @@ import { PageHeader, Card, Label, Alert, Spinner, inputCls, inputStyle, primaryB
 type Post = {
   id: string; title: string; date: string; startTime: string; endTime: string | null; genres: string[];
   budgetMin: number | null; budgetMax: number | null; details: string | null; status: "OPEN" | "FILLED" | "CANCELLED";
-  venue: { id: string; name: string; city: string; state: string; address: string; businessType: string | null };
+  venue: { id: string; name: string; city: string; state: string; address: string; businessType: string | null; imageUrl: string | null };
   applications: { id: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN"; fee: number | null; message: string | null }[];
   _count: { applications: number };
 };
@@ -35,6 +35,32 @@ export default function OpenGigsPage() {
     else { setError(d.error || "Couldn't load gigs."); setData({ artistState: null, posts: [] }); }
   }
   useEffect(() => { load(); }, []);
+
+  // Coming back from a venue profile: open the Apply form it asked for, or put
+  // the list back where the performer left it.
+  useEffect(() => {
+    if (!data) return;
+    const want = new URLSearchParams(window.location.search).get("apply");
+    const scroller = document.querySelector("main");
+    if (want) {
+      const p = data.posts.find((x) => x.id === want);
+      if (p) {
+        setApplyFor(p.id);
+        setForm({ fee: p.budgetMax != null ? String(p.budgetMax) : "", message: "" });
+        setTimeout(() => document.getElementById(`gig-${p.id}`)?.scrollIntoView({ block: "center" }), 50);
+      }
+      window.history.replaceState(null, "", "/artist/gigs");
+    } else {
+      const y = Number(sessionStorage.getItem("cl-gigs-scroll") || 0);
+      if (y && scroller) setTimeout(() => scroller.scrollTo({ top: y }), 0);
+    }
+    sessionStorage.removeItem("cl-gigs-scroll");
+  }, [data]);
+
+  /** Remember where the list was before opening a venue profile. */
+  function rememberScroll() {
+    try { sessionStorage.setItem("cl-gigs-scroll", String(document.querySelector("main")?.scrollTop ?? 0)); } catch {}
+  }
 
   async function apply(id: string) {
     setBusy(id); setError(""); setNotice("");
@@ -76,11 +102,21 @@ export default function OpenGigsPage() {
         const app = mine(p);
         const st = app ? MY_STATUS[app.status] : null;
         return (
-          <Card key={p.id}>
+          <div key={p.id} id={`gig-${p.id}`}><Card>
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="min-w-0">
                 <p className="font-semibold text-lg" style={{ color: "var(--fg)" }}>{p.title}</p>
-                <p className="text-sm inline-flex items-center gap-1" style={{ color: "var(--fg)" }}><MapPin className="w-3.5 h-3.5" />{p.venue.name}, {p.venue.city}</p>
+                {/* Venue name and photo open the venue's profile */}
+                <Link href={`/artist/venues/${p.venue.id}?gig=${p.id}`} onClick={rememberScroll} className="group mt-1 inline-flex items-center gap-2 text-sm" style={{ color: "var(--fg)" }}>
+                  {p.venue.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.venue.imageUrl} alt="" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
+                  ) : (
+                    <span className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center flex-shrink-0"><MapPin className="w-4 h-4" /></span>
+                  )}
+                  <span><span className="font-medium group-hover:text-purple-700 group-hover:underline">{p.venue.name}</span>, {p.venue.city}</span>
+                  <span className="text-xs font-medium text-purple-600 group-hover:underline">View venue</span>
+                </Link>
                 <p className="text-sm" style={{ color: "var(--muted)" }}>
                   {fmtDate(p.date)} · {fmtTime(p.startTime)}{p.endTime ? `–${fmtTime(p.endTime)}` : ""}
                   {fmtFee(p.budgetMin, p.budgetMax) ? ` · Budget ${fmtFee(p.budgetMin, p.budgetMax)}` : ""}
@@ -112,7 +148,7 @@ export default function OpenGigsPage() {
                 </div>
               </div>
             )}
-          </Card>
+          </Card></div>
         );
       })}
 
