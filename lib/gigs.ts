@@ -46,3 +46,27 @@ export async function notifyMusiciansOfGig(gig: GigPost, venue: Venue) {
     );
   }
 }
+
+
+/**
+ * A gig's booking is confirmed (picked straight from the applicants, or agreed
+ * after a counter offer): mark the gig filled, the performer's application
+ * accepted, and tell the other applicants.
+ */
+export async function fillGigWithBooking(gigPostId: string, bookingId: string, artistId: string) {
+  const post = await db.gigPost.findUnique({ where: { id: gigPostId }, include: { venue: true } });
+  if (!post) return;
+  await db.gigPost.update({ where: { id: gigPostId }, data: { status: "FILLED", bookingId } });
+  await db.gigApplication.updateMany({ where: { gigPostId, artistId }, data: { status: "ACCEPTED" } });
+  const others = await db.gigApplication.findMany({
+    where: { gigPostId, status: { in: ["PENDING", "NEGOTIATING"] }, NOT: { artistId } },
+    include: { artist: { include: { owner: true } } },
+  });
+  await db.gigApplication.updateMany({ where: { gigPostId, status: { in: ["PENDING", "NEGOTIATING"] }, NOT: { artistId } }, data: { status: "DECLINED" } });
+  // Any other counter-offer negotiations for this gig end too
+  await db.booking.updateMany({ where: { gigPostId, status: { in: ["PENDING", "COUNTERED"] }, NOT: { id: bookingId } }, data: { status: "DECLINED" } });
+  const what = describeGig(post, post.venue);
+  for (const o of others) {
+    await notify(o.artist.owner.email, `Update on your application: ${post.title}`, [`${post.venue.name} has filled ${what}. Keep an eye on Open gigs for more.`], "/artist/gigs");
+  }
+}

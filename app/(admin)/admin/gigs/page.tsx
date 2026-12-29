@@ -16,7 +16,7 @@ export default async function AdminGigsPage() {
   const posts = await db.gigPost.findMany({
     include: {
       venue: { select: { name: true, city: true, state: true, ownerId: true, owner: { select: { email: true } } } },
-      applications: { where: { status: { in: ["PENDING", "ACCEPTED"] } }, include: { artist: { select: { name: true } } } },
+      applications: { where: { status: { in: ["PENDING", "NEGOTIATING", "ACCEPTED"] } }, include: { artist: { select: { name: true } } } },
     },
     orderBy: [{ date: "asc" }],
     take: 300,
@@ -41,7 +41,7 @@ export default async function AdminGigsPage() {
           <tbody>
             {posts.map((p) => {
               const booked = p.applications.find((a) => a.status === "ACCEPTED");
-              const pending = p.applications.filter((a) => a.status === "PENDING");
+              const pending = p.applications.filter((a) => a.status === "PENDING" || a.status === "NEGOTIATING");
               const past = p.date < today;
               const status = p.status === "FILLED" ? "Booked" : p.status === "CANCELLED" ? "Cancelled" : past ? "Expired" : pending.length ? "Open" : "Needs musicians";
               const cls = status === "Booked" ? "text-emerald-700" : status === "Needs musicians" ? "text-amber-700 font-semibold" : status === "Open" ? "text-purple-700" : "";

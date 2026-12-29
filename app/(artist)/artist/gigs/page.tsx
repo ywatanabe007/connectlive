@@ -9,12 +9,13 @@ type Post = {
   id: string; title: string; date: string; startTime: string; endTime: string | null; genres: string[];
   budgetMin: number | null; budgetMax: number | null; details: string | null; status: "OPEN" | "FILLED" | "CANCELLED";
   venue: { id: string; name: string; city: string; state: string; address: string; businessType: string | null; imageUrl: string | null };
-  applications: { id: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN"; fee: number | null; message: string | null }[];
+  applications: { id: string; status: "PENDING" | "NEGOTIATING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN"; fee: number | null; message: string | null }[];
   _count: { applications: number };
 };
 
 const MY_STATUS: Record<string, { label: string; cls: string }> = {
   PENDING: { label: "Applied", cls: "bg-amber-50 text-amber-700" },
+  NEGOTIATING: { label: "Counter offer · see Bookings", cls: "bg-purple-50 text-purple-700" },
   ACCEPTED: { label: "You got it!", cls: "bg-emerald-50 text-emerald-700" },
   DECLINED: { label: "Not selected", cls: "bg-gray-100 text-gray-600" },
   WITHDRAWN: { label: "Withdrawn", cls: "bg-gray-100 text-gray-600" },
@@ -132,6 +133,9 @@ export default function OpenGigsPage() {
             <div className="flex flex-wrap gap-2 mt-4">
               {(!app || app.status === "WITHDRAWN") && applyFor !== p.id && (
                 <button onClick={() => { setApplyFor(p.id); setForm({ fee: p.budgetMax != null ? String(p.budgetMax) : "", message: "" }); }} className={primaryBtn}><Send className="w-4 h-4" /> Apply</button>
+              )}
+              {app?.status === "NEGOTIATING" && (
+                <Link href="/artist/bookings" className={primaryBtn}>Review the venue&apos;s offer</Link>
               )}
               {app?.status === "PENDING" && (
                 <button disabled={busy === p.id} onClick={() => withdraw(p.id)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><Undo2 className="w-4 h-4" /> Withdraw</button>

@@ -231,6 +231,7 @@ model Booking {
   cancelledBy  String?       // VENUE | ARTIST
   cancelReason String?
   eventId      String?       // venue Event created on confirmation
+  gigPostId    String?       // set when the booking started as a counter offer on an open-gig application
   history      Json?         // [{ at, by, action, note }]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -267,7 +268,7 @@ model GigApplication {
   artist    Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
   message   String?
   fee       Int?     // musician's asking fee, USD
-  status    String   @default("PENDING") // PENDING | ACCEPTED | DECLINED | WITHDRAWN
+  status    String   @default("PENDING") // PENDING | NEGOTIATING | ACCEPTED | DECLINED | WITHDRAWN
   createdAt DateTime @default(now())
 
   @@unique([gigPostId, artistId])

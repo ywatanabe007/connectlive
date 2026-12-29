@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { clean, toInt } from "@/lib/artist";
+import { fillGigWithBooking } from "@/lib/gigs";
 import {
   addHistory, addCancellationStrike, bookingInclude, createShowForBooking, describe, notify, removeShowForBooking, type Side,
 } from "@/lib/bookings";
@@ -41,16 +42,30 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   const toArtist = (subject: string, lines: string[]) => notify(booking.artist.owner.email, subject, lines, "/artist/bookings");
   const bad = (msg: string) => NextResponse.json({ error: msg }, { status: 400 });
 
+  // Bookings that started as a counter offer on an open-gig application
+  const gigPost = booking.gigPostId ? await db.gigPost.findUnique({ where: { id: booking.gigPostId } }) : null;
+  const gigStillOpen = !gigPost || gigPost.status === "OPEN";
+  /** Agreed: the gig is filled and the other applicants are told. */
+  const onConfirmed = async (confirmedId: string) => {
+    if (gigPost) await fillGigWithBooking(gigPost.id, confirmedId, booking.artistId);
+  };
+  /** Negotiation ended without a deal: close the performer's application too. */
+  const onEnded = async () => {
+    if (gigPost) await db.gigApplication.updateMany({ where: { gigPostId: gigPost.id, artistId: booking.artistId, status: "NEGOTIATING" }, data: { status: "DECLINED" } });
+  };
+
   // ---- Musician responds to a request ----
   if (side === "ARTIST" && action === "accept") {
     if (booking.status !== "PENDING") return bad("This request can't be accepted any more.");
+    if (!gigStillOpen) return bad("The venue has already filled this gig.");
     const confirmed = await db.booking.update({
       where: { id },
       data: { status: "CONFIRMED", history: addHistory(booking, side, "accepted", null, { fee: booking.offeredFee, startTime: booking.startTime }) },
       include: bookingInclude,
     });
-    const eventId = await createShowForBooking(confirmed);
+    const eventId = await createShowForBooking(confirmed, gigPost?.title);
     await db.booking.update({ where: { id }, data: { eventId } });
+    await onConfirmed(id);
     await toVenue(`${artistName} accepted your booking`, [`Confirmed: ${what}.`, "The show has been added to your Events page, where you can edit its title, description and photo. Pay the performer directly as agreed."]);
     return NextResponse.json({ ok: true, status: "CONFIRMED" });
   }
@@ -58,6 +73,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   if (side === "ARTIST" && action === "decline") {
     if (booking.status !== "PENDING") return bad("This request can't be declined any more.");
     await db.booking.update({ where: { id }, data: { status: "DECLINED", history: addHistory(booking, side, "declined", clean(b.note)) } });
+    await onEnded();
     await toVenue(`${artistName} declined your booking request`, [`Declined: ${what}.`, ...(clean(b.note) ? [`Their note: "${clean(b.note)}"`] : []), "You can browse other musicians for that date."]);
     return NextResponse.json({ ok: true, status: "DECLINED" });
   }
@@ -111,6 +127,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   // ---- Venue responds to a counter offer ----
   if (side === "VENUE" && action === "accept_counter") {
     if (booking.status !== "COUNTERED") return bad("There's no counter offer to accept.");
+    if (!gigStillOpen) return bad("This gig has already been filled.");
     const confirmed = await db.booking.update({
       where: { id },
       data: {
@@ -121,8 +138,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
       },
       include: bookingInclude,
     });
-    const eventId = await createShowForBooking(confirmed);
+    const eventId = await createShowForBooking(confirmed, gigPost?.title);
     await db.booking.update({ where: { id }, data: { eventId } });
+    await onConfirmed(id);
     await toArtist(`${venueName} accepted your terms`, [`Confirmed: ${describe(confirmed, venueName, artistName)}.`, "The show is on your calendar."]);
     return NextResponse.json({ ok: true, status: "CONFIRMED" });
   }
@@ -130,6 +148,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   if (side === "VENUE" && action === "decline_counter") {
     if (booking.status !== "COUNTERED") return bad("There's no counter offer to decline.");
     await db.booking.update({ where: { id }, data: { status: "DECLINED", history: addHistory(booking, side, "declined", clean(b.note)) } });
+    await onEnded();
     await toArtist(`${venueName} declined your counter offer`, [`The booking for ${what} won't go ahead.`]);
     return NextResponse.json({ ok: true, status: "DECLINED" });
   }
@@ -137,6 +156,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   if (side === "VENUE" && action === "withdraw") {
     if (booking.status !== "PENDING" && booking.status !== "COUNTERED") return bad("Only open requests can be withdrawn.");
     await db.booking.update({ where: { id }, data: { status: "CANCELLED", cancelledBy: side, history: addHistory(booking, side, "withdrew request") } });
+    await onEnded();
     await toArtist(`${venueName} withdrew a booking request`, [`The request for ${what} was withdrawn.`]);
     return NextResponse.json({ ok: true, status: "CANCELLED" });
   }

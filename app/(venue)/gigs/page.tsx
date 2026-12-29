@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Check, X, Users, ExternalLink, MapPin } from "lucide-react";
+import { Plus, Check, X, Users, ExternalLink, MapPin, MessageSquare } from "lucide-react";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { Card, Label, Alert, Spinner, inputCls, inputStyle, primaryBtn, secondaryBtn, fmtDate, fmtTime, fmtFee } from "@/components/ui";
 import { SamplePlayer } from "@/components/SamplePlayer";
@@ -54,6 +54,22 @@ export default function VenueGigsPage() {
       setNotice("Gig posted. Performers on the portal in your state have been emailed, and applicants will show up here.");
       await load();
     } else setError(d.error || "Couldn't post the gig.");
+    setBusy(null);
+  }
+
+  const [counterFor, setCounterFor] = useState<string | null>(null);
+  const [counterForm, setCounterForm] = useState({ fee: "", note: "" });
+
+  /** Offer an applicant a different fee: the back-and-forth continues in Bookings. */
+  async function counter(postId: string, appId: string) {
+    setBusy(appId); setError(""); setNotice("");
+    const res = await fetch(`/api/gig-posts/${postId}/applications/${appId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "counter", ...counterForm }) });
+    const d = await res.json();
+    if (res.ok) {
+      setNotice("Counter offer sent. The performer can accept, suggest another fee, or decline. Follow it under Bookings.");
+      setCounterFor(null); setCounterForm({ fee: "", note: "" });
+      await load();
+    } else setError(d.error || "Couldn't send the counter offer.");
     setBusy(null);
   }
 
@@ -145,7 +161,7 @@ export default function VenueGigsPage() {
       )}
 
       {open.map((p) => {
-        const pending = p.applications.filter((a) => a.status === "PENDING");
+        const pending = p.applications.filter((a) => a.status === "PENDING" || a.status === "NEGOTIATING");
         return (
           <Card key={p.id}>
             <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -199,13 +215,33 @@ export default function VenueGigsPage() {
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-3 mt-3">
-                    <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "accept")} className={primaryBtn}><Check className="w-4 h-4" /> Book</button>
-                    <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "decline")} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
+                    {a.status === "NEGOTIATING" ? (
+                      <Link href="/bookings" className="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100">
+                        <MessageSquare className="w-4 h-4" /> Negotiating · continue in Bookings
+                      </Link>
+                    ) : (
+                      <>
+                        <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "accept")} className={primaryBtn}><Check className="w-4 h-4" /> Book{a.fee != null ? ` at $${a.fee}` : ""}</button>
+                        <button disabled={busy === a.id} onClick={() => { setCounterFor(counterFor === a.id ? null : a.id); setCounterForm({ fee: "", note: "" }); }} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><MessageSquare className="w-4 h-4" /> Counter</button>
+                        <button disabled={busy === a.id} onClick={() => decide(p.id, a.id, "decline")} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}><X className="w-4 h-4" /> Decline</button>
+                      </>
+                    )}
                     <Link href={`/musicians/${a.artist.id}?from=gigs`} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>View full profile</Link>
                     {[["Spotify", a.artist.spotifyUrl], ["YouTube", a.artist.youtubeUrl], ["Instagram", a.artist.instagramUrl]].filter(([, u]) => u).map(([label, u]) => (
                       <a key={label} href={u!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-purple-600 hover:underline">{label}<ExternalLink className="w-3 h-3" /></a>
                     ))}
                   </div>
+                  {counterFor === a.id && (
+                    <div className="mt-3 grid grid-cols-3 gap-3">
+                      <div><Label>Fee you&apos;ll pay ($)</Label><input type="number" min={0} value={counterForm.fee} onChange={(e) => setCounterForm({ ...counterForm, fee: e.target.value })} placeholder={a.fee != null ? String(a.fee) : ""} className={inputCls} style={inputStyle} /></div>
+                      <div className="col-span-2"><Label>Note</Label><input value={counterForm.note} onChange={(e) => setCounterForm({ ...counterForm, note: e.target.value })} placeholder="Our budget is $500 for a 3-hour set…" className={inputCls} style={inputStyle} /></div>
+                      <div className="col-span-3 flex items-center gap-2">
+                        <button disabled={busy === a.id || !counterForm.fee} onClick={() => counter(p.id, a.id)} className={primaryBtn}>Send counter offer</button>
+                        <button onClick={() => setCounterFor(null)} className={secondaryBtn} style={{ borderColor: "var(--border)", color: "var(--fg)" }}>Cancel</button>
+                        <span className="text-xs" style={{ color: "var(--muted)" }}>They can accept, suggest another fee, or decline. It continues under Bookings.</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

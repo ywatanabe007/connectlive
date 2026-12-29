@@ -26,10 +26,17 @@ export async function GET() {
   // Bookings made by picking a gig applicant carry the gig's name, so the show
   // has a title on the Bookings page (and the gig doesn't need its own entry).
   const gigs = await db.gigPost.findMany({
-    where: { bookingId: { in: bookings.map((b) => b.id) } },
-    select: { bookingId: true, title: true },
+    where: {
+      OR: [
+        { bookingId: { in: bookings.map((b) => b.id) } },
+        { id: { in: bookings.map((b) => b.gigPostId).filter((x): x is string => !!x) } },
+      ],
+    },
+    select: { id: true, bookingId: true, title: true },
   });
-  const gigTitle = new Map(gigs.map((g) => [g.bookingId, g.title]));
+  const byBooking = new Map(gigs.filter((g) => g.bookingId).map((g) => [g.bookingId, g.title]));
+  const byId = new Map(gigs.map((g) => [g.id, g.title]));
+  const gigTitle = new Map(bookings.map((b) => [b.id, byBooking.get(b.id) ?? (b.gigPostId ? byId.get(b.gigPostId) : undefined)]));
   return NextResponse.json({
     side: venue ? "VENUE" : "ARTIST",
     bookings: bookings.map((b) => ({ ...b, gigTitle: gigTitle.get(b.id) ?? null })),

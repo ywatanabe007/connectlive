@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { addHistory, bookingInclude, createShowForBooking, notify } from "@/lib/bookings";
-import { describeGig } from "@/lib/gigs";
+import { describeGig, fillGigWithBooking } from "@/lib/gigs";
+import { clean, toInt } from "@/lib/artist";
 
 type RouteParams = { params: Promise<{ id: string; appId: string }> };
 
 /**
- * Venue accepts or declines an applicant.
+ * Venue accepts, counters or declines an applicant.
+ * Counter = the venue offers a different fee: this starts a booking negotiation
+ * (status PENDING, waiting on the performer) that carries on in Bookings.
  * Accept = a confirmed booking (show added to both calendars and the app); the gig is
  * marked filled and the other applicants are told.
  */
@@ -15,7 +18,8 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id, appId } = await params;
-  const { action, force } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
+  const { action, force } = body;
 
   const post = await db.gigPost.findUnique({ where: { id }, include: { venue: { include: { owner: true } } } });
   if (!post || post.venue.ownerId !== session.user.id) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -29,6 +33,41 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     await db.gigApplication.update({ where: { id: appId }, data: { status: "DECLINED" } });
     await notify(app.artist.owner.email, `Update on your application: ${post.title}`, [`${post.venue.name} went with someone else for ${what}. Keep an eye on Open gigs for more.`], "/artist/gigs");
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "counter") {
+    const fee = toInt(body.fee);
+    const note = clean(body.note);
+    if (fee == null) return NextResponse.json({ error: "Enter the fee you'd like to offer." }, { status: 400 });
+    const booking = await db.booking.create({
+      data: {
+        venueId: post.venueId,
+        artistId: app.artistId,
+        date: post.date,
+        startTime: post.startTime,
+        endTime: post.endTime,
+        offeredFee: fee,
+        message: note ?? post.details,
+        gigPostId: post.id,
+        status: "PENDING",
+        history: [
+          ...addHistory({ history: null }, "ARTIST", "applied", app.message, { fee: app.fee, startTime: post.startTime }),
+          ...addHistory({ history: null }, "VENUE", "countered", note, { fee, startTime: post.startTime }),
+        ] as never,
+      },
+    });
+    await db.gigApplication.update({ where: { id: appId }, data: { status: "NEGOTIATING" } });
+    await notify(
+      app.artist.owner.email,
+      `${post.venue.name} made a counter offer: ${post.title}`,
+      [
+        `For ${what}, you asked for ${app.fee != null ? `$${app.fee}` : "your usual fee"}. ${post.venue.name} is offering $${fee}.`,
+        ...(note ? [`Their note: "${note}"`] : []),
+        "Open Bookings to accept, suggest a different fee, or decline.",
+      ],
+      "/artist/bookings"
+    );
+    return NextResponse.json({ ok: true, bookingId: booking.id });
   }
 
   if (action !== "accept") return NextResponse.json({ error: "Unknown action." }, { status: 400 });
@@ -62,6 +101,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
       offeredFee: app.fee ?? post.budgetMax ?? post.budgetMin,
       message: post.details,
       status: "CONFIRMED",
+      gigPostId: post.id,
       history: addHistory({ history: null }, "VENUE", "accepted gig application", post.title),
     },
     include: bookingInclude,
@@ -69,13 +109,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   const eventId = await createShowForBooking(booking, post.title);
   await db.booking.update({ where: { id: booking.id }, data: { eventId } });
 
-  await db.gigPost.update({ where: { id }, data: { status: "FILLED", bookingId: booking.id } });
-  await db.gigApplication.update({ where: { id: appId }, data: { status: "ACCEPTED" } });
-  const others = await db.gigApplication.findMany({
-    where: { gigPostId: id, status: "PENDING", NOT: { id: appId } },
-    include: { artist: { include: { owner: true } } },
-  });
-  await db.gigApplication.updateMany({ where: { gigPostId: id, status: "PENDING", NOT: { id: appId } }, data: { status: "DECLINED" } });
+  await fillGigWithBooking(id, booking.id, app.artistId);
 
   await notify(
     app.artist.owner.email,
@@ -83,8 +117,5 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     [`${post.venue.name} accepted your application. Confirmed: ${what}${booking.offeredFee != null ? `, $${booking.offeredFee}` : ""}.`, "It's on your calendar. The venue pays you directly as agreed."],
     "/artist/bookings"
   );
-  for (const o of others) {
-    await notify(o.artist.owner.email, `Update on your application: ${post.title}`, [`${post.venue.name} has filled ${what}. Keep an eye on Open gigs for more.`], "/artist/gigs");
-  }
   return NextResponse.json({ ok: true, bookingId: booking.id });
 }

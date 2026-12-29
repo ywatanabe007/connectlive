@@ -87,7 +87,7 @@ export default function BookingsList() {
     const other = isVenue ? b.artist.name : b.venue.name;
     const where = isVenue ? [b.artist.city, b.artist.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ") : `${b.venue.address}, ${b.venue.city}`;
     const s = STATUS[b.status];
-    const rounds = (b.history ?? []).filter((h) => h.action === "requested" || h.action === "countered").length;
+    const rounds = (b.history ?? []).filter((h) => h.action === "requested" || h.action === "countered" || h.action === "applied").length;
     // Whose turn it is in the back-and-forth
     const label =
       b.status === "PENDING" ? (isVenue ? "Waiting for reply" : rounds > 1 ? "New offer · your turn" : "New request")
@@ -229,7 +229,7 @@ export default function BookingsList() {
 /** The offers and replies so far, oldest first, so both sides can follow the negotiation. */
 function NegotiationHistory({ b, isVenue }: { b: Booking; isVenue: boolean }) {
   const name = (by: "VENUE" | "ARTIST") => ((by === "VENUE") === isVenue ? "You" : by === "VENUE" ? b.venue.name : b.artist.name);
-  const verb: Record<string, string> = { requested: "offered", countered: "countered with", accepted: "accepted", "accepted counter": "accepted", declined: "declined", "declined counter": "declined", cancelled: "cancelled", "withdrew request": "withdrew the request" };
+  const verb: Record<string, string> = { applied: "applied asking", "accepted gig application": "booked from the gig", requested: "offered", countered: "countered with", accepted: "accepted", "accepted counter": "accepted", declined: "declined", "declined counter": "declined", cancelled: "cancelled", "withdrew request": "withdrew the request" };
   return (
     <details className="mt-2">
       <summary className="text-xs font-medium cursor-pointer select-none text-purple-700">Negotiation history ({(b.history ?? []).length})</summary>
