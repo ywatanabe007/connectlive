@@ -15,7 +15,7 @@ type PortalIncentive = {
   category: string;
   recurrence: string;
   status: "ACTIVE" | "PAUSED" | "EXPIRED";
-  endAt: string;
+  endAt: string | null;
   venue: { id: string; name: string; city: string; state: string; ownerId: string };
   _count: { redemptions: number };
 };
@@ -66,7 +66,7 @@ function PortalIncentivesTab() {
           {incentives.length} total · {byStatus.ACTIVE} active · {byStatus.PAUSED} paused · {byStatus.EXPIRED} expired
         </p>
       )}
-      <div className="rounded-2xl border shadow-sm overflow-hidden" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+      <div className="rounded-2xl border shadow-sm overflow-x-auto" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
         <table className="w-full text-sm">
           <thead>
             <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--muted)", background: "var(--bg)" }}>
@@ -77,7 +77,7 @@ function PortalIncentivesTab() {
               <th className="text-center px-6 py-3 font-medium">Status</th>
               <th className="text-right px-6 py-3 font-medium">Redemptions</th>
               <th className="text-right px-6 py-3 font-medium">Ends</th>
-              <th className="px-6 py-3"></th>
+              <th className="pl-2 pr-6 py-3"></th>
             </tr>
           </thead>
           <tbody>
@@ -108,11 +108,11 @@ function PortalIncentivesTab() {
                 </td>
                 <td className="px-6 py-3 text-right" style={{ color: "var(--fg)" }}>{inc._count.redemptions}</td>
                 <td className="px-6 py-3 text-right text-xs" style={{ color: "var(--muted)" }}>
-                  {new Date(inc.endAt).toLocaleDateString()}
+                  {inc.endAt ? new Date(inc.endAt).toLocaleDateString() : "No end date"}
                 </td>
-                <td className="px-6 py-3">
+                <td className="pl-2 pr-6 py-3">
                   <div className="flex items-center gap-2 justify-end">
-                    <ManageAsButton userId={inc.venue.ownerId} label="Manage venue" />
+                    <ManageAsButton userId={inc.venue.ownerId} label="Manage" />
                     <AdminRemoveButton url={`/api/admin/incentives/${inc.id}`} what={`the incentive "${inc.title}"`} />
                   </div>
                 </td>

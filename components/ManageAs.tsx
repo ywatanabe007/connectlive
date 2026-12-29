@@ -15,8 +15,8 @@ export function ManageAsButton({ userId, label = "Manage", className }: { userId
   }
   return (
     <button onClick={go} disabled={busy} title="Open their portal and make changes on their behalf"
-      className={className ?? "inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-50 disabled:opacity-50"}>
-      <UserCog className="w-3.5 h-3.5" /> {busy ? "Opening…" : label}
+      className={className ?? "inline-flex items-center gap-1.5 whitespace-nowrap text-xs px-2.5 py-1 rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-50 disabled:opacity-50"}>
+      <UserCog className="w-3.5 h-3.5 flex-shrink-0" /> {busy ? "Opening…" : label}
     </button>
   );
 }

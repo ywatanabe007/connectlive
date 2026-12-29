@@ -28,9 +28,9 @@ export default async function AdminGigsPage() {
     <div className="p-8">
       <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Gigs</h1>
       <p className="mt-1 mb-6 text-sm" style={{ color: "var(--muted)" }}>
-        {open.length} open gig{open.length === 1 ? "" : "s"} · {needHelp.length} with no applicants yet. Those are the ones to fill by inviting performers. To post or edit a gig for a venue, use Manage venue.
+        {open.length} open gig{open.length === 1 ? "" : "s"} · {needHelp.length} with no applicants yet. Those are the ones to fill by inviting performers. To post or edit a gig for a venue, click Manage.
       </p>
-      <div className="rounded-2xl border overflow-hidden" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+      <div className="rounded-2xl border overflow-x-auto" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs" style={{ color: "var(--muted)" }}>
@@ -60,7 +60,7 @@ export default async function AdminGigsPage() {
                   <td className={`p-3 text-xs ${cls}`} style={cls ? undefined : { color: "var(--muted)" }}>{status}</td>
                   <td className="p-3">
                     <div className="flex items-center gap-2 justify-end">
-                      <ManageAsButton userId={p.venue.ownerId} label="Manage venue" />
+                      <ManageAsButton userId={p.venue.ownerId} label="Manage" />
                       <AdminRemoveButton url={`/api/admin/gig-posts/${p.id}`} what={`the gig "${p.title}"`} warning="Its applications are deleted too. " />
                     </div>
                   </td>

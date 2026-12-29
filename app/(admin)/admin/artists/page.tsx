@@ -33,7 +33,7 @@ export default async function AdminArtistsPage() {
         {artists.length} performer profiles · {pending} claim{pending === 1 ? "" : "s"} waiting for review. A claimed listing stays hidden from venues until you approve it. Use <strong>Manage</strong> to edit a profile, samples, calendar or bookings on the performer&apos;s behalf.
       </p>
       <div className="mb-6"><AdminAddAccount kind="performer" /></div>
-      <div className="rounded-2xl border overflow-hidden" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
+      <div className="rounded-2xl border overflow-x-auto" style={{ background: "var(--card)", borderColor: "var(--border)" }}>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs" style={{ color: "var(--muted)" }}>

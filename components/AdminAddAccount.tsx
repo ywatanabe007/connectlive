@@ -89,7 +89,7 @@ export function AdminRemoveButton({ url, what, warning }: { url: string; what: s
     else { alert(d.error || "Couldn't remove it."); setBusy(false); }
   }
   return (
-    <button onClick={remove} disabled={busy} className="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50">
+    <button onClick={remove} disabled={busy} className="whitespace-nowrap text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50">
       {busy ? "Removing…" : "Remove"}
     </button>
   );
