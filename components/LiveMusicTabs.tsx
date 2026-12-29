@@ -26,7 +26,7 @@ export function LiveMusicTabs({ description, action }: { description?: string; a
 
   return (
     <div className="mb-6">
-      <h1 className="text-2xl font-bold mb-4" style={{ color: "var(--fg)" }}>Live music</h1>
+      <h1 className="text-2xl font-bold mb-4" style={{ color: "var(--fg)" }}>Book Performers</h1>
       <div className="flex gap-1 border-b overflow-x-auto" style={{ borderColor: "var(--border)" }}>
         {tabs.map(({ href, label, icon: Icon, badge }) => {
           const active = pathname === href || pathname.startsWith(href + "/");

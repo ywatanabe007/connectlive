@@ -9,7 +9,7 @@ const navItems: { href: string; icon: typeof Music; label: string; also?: string
   { href: "/incentives", icon: Zap, label: "Incentives" },
   { href: "/events", icon: Calendar, label: "Events" },
   // One entry for finding performers, open gigs and bookings (tabs inside).
-  { href: "/musicians", icon: Music, label: "Live music", also: ["/gigs", "/bookings"] },
+  { href: "/musicians", icon: Music, label: "Book Performers", also: ["/gigs", "/bookings"] },
   { href: "/settings", icon: Settings, label: "Settings" },
 ];
 
