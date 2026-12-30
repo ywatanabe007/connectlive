@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Zap, X, Trash2, Pencil, RefreshCw } from "lucide-react";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, isExpired } from "@/components/StatusBadge";
 import { INCENTIVE_CATEGORIES, suggestedIncentiveCategories } from "@/lib/constants";
 
 const RECURRENCE_OPTIONS = [
@@ -607,7 +607,9 @@ export default function IncentivesPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {incentives.map((incentive) => (
+          {[...incentives]
+            .sort((a, b) => Number(isExpired(a.endAt)) - Number(isExpired(b.endAt)))
+            .map((incentive) => (
             <div
               key={incentive.id}
               onClick={() => setEditingIncentive(incentive)}
@@ -615,7 +617,7 @@ export default function IncentivesPage() {
               style={{
                 background: "var(--card)",
                 borderColor: "var(--border)",
-                opacity: incentive.status === "PAUSED" ? 0.65 : 1,
+                opacity: incentive.status === "PAUSED" || isExpired(incentive.endAt) ? 0.65 : 1,
               }}
             >
               <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -683,13 +685,13 @@ export default function IncentivesPage() {
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
-                <button
+                {!isExpired(incentive.endAt) && <button
                   onClick={() => handleToggleStatus(incentive)}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium border hover:opacity-80 transition-opacity"
                   style={{ borderColor: "var(--border)", color: "var(--muted)" }}
                 >
                   {incentive.status === "ACTIVE" ? "Pause" : "Resume"}
-                </button>
+                </button>}
                 <button
                   onClick={() => handleDelete(incentive.id)}
                   disabled={deletingId === incentive.id}

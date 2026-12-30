@@ -5,6 +5,10 @@ interface StatusBadgeProps {
   endAt: string | Date | null;
 }
 
+export function isExpired(endAt: string | Date | null) {
+  return !!endAt && new Date() > new Date(endAt);
+}
+
 export function StatusBadge({ startAt, endAt }: StatusBadgeProps) {
   const now = new Date();
   const start = new Date(startAt);
@@ -15,6 +19,15 @@ export function StatusBadge({ startAt, endAt }: StatusBadgeProps) {
     return (
       <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500 text-white whitespace-nowrap">
         ● ACTIVE
+      </span>
+    );
+  }
+
+  // Red — the end date has passed
+  if (end && now > end) {
+    return (
+      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-600 whitespace-nowrap">
+        ● EXPIRED
       </span>
     );
   }
