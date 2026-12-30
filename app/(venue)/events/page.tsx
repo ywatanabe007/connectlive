@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { eventTypesFor, eventCategoriesFor } from "@/lib/constants";
-import Link from "next/link";
-import { Plus, Calendar, Trash2, X, Pencil, Clock, ExternalLink } from "lucide-react";
+import EventList from "./EventList";
+import { Plus, Calendar, X } from "lucide-react";
 
 type Event = {
   id: string;
@@ -306,15 +306,8 @@ export default function EventsPage() {
     fetchEvents();
   }
 
-  function formatDate(date: string, startTime: string, endTime?: string | null) {
-    const d = new Date(date);
-    const dateStr = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-    const time = endTime ? `${startTime} – ${endTime}` : startTime;
-    return `${dateStr} · ${time}`;
-  }
-
   return (
-    <div className="p-8 max-w-5xl mx-auto">
+    <div className="p-8 max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Events</h1>
@@ -351,111 +344,12 @@ export default function EventsPage() {
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
-          {events.map((event) => (
-            <div
-              key={event.id}
-              onClick={() => { setEditingEvent(event); setShowModal(true); }}
-              className="rounded-2xl border p-5 flex items-start gap-4 shadow-sm cursor-pointer hover:border-purple-300 hover:shadow-md transition-all"
-              style={{ background: "var(--card)", borderColor: "var(--border)" }}
-            >
-              <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Calendar className="w-5 h-5 text-purple-600" />
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-start gap-2 flex-wrap">
-                  <p className="font-semibold" style={{ color: "var(--fg)" }}>{event.title}</p>
-                  {event.eventType && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">
-                      {event.eventType}
-                    </span>
-                  )}
-                  {event.groupFriendly && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-600">
-                      Group friendly
-                    </span>
-                  )}
-                  {event.status === "CANCELLED" && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-600">
-                      Cancelled
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1 mt-1 text-xs" style={{ color: "var(--muted)" }}>
-                  <Clock className="w-3 h-3" />
-                  <span>{formatDate(event.date, event.startTime, event.endTime)}</span>
-                </div>
-
-                {event.performer && (
-                  <div className="flex items-center gap-2 mt-2 text-sm" onClick={(e) => e.stopPropagation()}>
-                    {event.performer.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={event.performer.imageUrl} alt="" className="w-6 h-6 rounded-full object-cover" />
-                    ) : (
-                      <span className="w-6 h-6 rounded-full bg-fuchsia-100 text-fuchsia-700 text-xs font-semibold flex items-center justify-center">{event.performer.name.charAt(0).toUpperCase()}</span>
-                    )}
-                    <span style={{ color: "var(--fg)" }}>Performer: <span className="font-medium">{event.performer.name}</span></span>
-                    <Link href={`/musicians/${event.performer.id}?from=events`} className="text-xs font-semibold text-purple-600 hover:underline">View profile</Link>
-                    <span style={{ color: "var(--muted)" }}>·</span>
-                    <Link href="/bookings" className="text-xs font-semibold text-purple-600 hover:underline">Booking</Link>
-                  </div>
-                )}
-
-                {event.incentiveHint && (
-                  <p className="text-xs font-medium mt-1" style={{ color: "var(--muted)" }}>
-                    🎁 {event.incentiveHint}
-                  </p>
-                )}
-
-                {event.description && (
-                  <p className="text-sm mt-1 line-clamp-2" style={{ color: "var(--muted)" }}>
-                    {event.description}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3 mt-2 text-xs" style={{ color: "var(--muted)" }}>
-                  {event.category && (
-                    <span className="px-2 py-0.5 rounded-full border" style={{ borderColor: "var(--border)" }}>
-                      {event.category}
-                    </span>
-                  )}
-                  {event.coverCharge != null && (
-                    <span>${event.coverCharge === 0 ? "Free" : event.coverCharge}</span>
-                  )}
-                  {event.timingRestrictions && <span>🕐 {event.timingRestrictions}</span>}
-                  {event.eventUrl && (
-                    <a href={event.eventUrl} target="_blank" rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 text-purple-600 hover:underline">
-                      <ExternalLink className="w-3 h-3" /> Link
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={() => { setEditingEvent(event); setShowModal(true); }}
-                  className="p-1.5 rounded-lg hover:bg-purple-50 hover:text-purple-600 transition-all"
-                  style={{ color: "var(--muted)" }}
-                  title="Edit"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => handleDelete(event.id)}
-                  disabled={deletingId === event.id}
-                  className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-all disabled:opacity-50"
-                  title="Delete"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+        <EventList
+          events={events}
+          deletingId={deletingId}
+          onEdit={(e) => { setEditingEvent(events.find((x) => x.id === e.id)); setShowModal(true); }}
+          onDelete={handleDelete}
+        />
       )}
 
       {showModal && (
