@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import ClaimedVenueCard, { type ClaimedVenueLite } from "@/components/ClaimedVenueCard";
 import { Building2, FileText, CheckCircle2, MapPin, Clock, Sparkles, X } from "lucide-react";
 import {
   BUSINESS_TYPES,
@@ -43,7 +44,10 @@ type MatchedVenue = {
   zip: string;
   imageUrl: string | null;
   businessType: string | null;
+  claimed?: false;
 };
+
+type MatchResult = MatchedVenue | (ClaimedVenueLite & { claimed: true });
 
 const inputCls =
   "w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/40 transition-all";
@@ -83,7 +87,7 @@ export default function OnboardingPage() {
   const [businessHours, setBusinessHours] = useState<BusinessHours>(DEFAULT_BUSINESS_HOURS);
 
   // Address-match state
-  const [matchedVenues, setMatchedVenues] = useState<MatchedVenue[]>([]);
+  const [matchedVenues, setMatchedVenues] = useState<MatchResult[]>([]);
   const [matchDismissed, setMatchDismissed] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState("");
@@ -109,7 +113,7 @@ export default function OnboardingPage() {
         const params = new URLSearchParams({ address, city, state });
         const res = await fetch(`/api/venues/match-address?${params}`);
         if (!res.ok) return;
-        const data: MatchedVenue[] = await res.json();
+        const data: MatchResult[] = await res.json();
         if (data.length > 0) setMatchedVenues(data);
       } catch {
         // Silently ignore — we never block onboarding on a failed lookup
@@ -403,13 +407,18 @@ export default function OnboardingPage() {
                       </button>
                     </div>
                     <p className="text-xs" style={{ color: "var(--muted)" }}>
-                      We found a venue in our database that matches your address. Claim it to skip the rest of setup.
+                      {matchedVenues.every((v) => v.claimed)
+                        ? "A venue at this address already has a partner account. If it's yours, let us know and we'll help you get access."
+                        : "We found a venue in our database that matches your address. Claim it to skip the rest of setup."}
                     </p>
                     {claimError && (
                       <p className="text-xs text-red-600">{claimError}</p>
                     )}
                     <div className="space-y-2">
-                      {matchedVenues.map((v) => (
+                      {matchedVenues.map((v) => v.claimed ? (
+                        <ClaimedVenueCard key={`c-${v.venueId}`} venue={v}
+                          defaultName={session.data?.user?.name ?? ""} defaultEmail={session.data?.user?.email ?? ""} />
+                      ) : (
                         <div
                           key={v.mysqlId}
                           className="flex items-center justify-between gap-3 p-3 rounded-lg border"

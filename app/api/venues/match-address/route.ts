@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPool, venueSearchSql } from "@/lib/mysql-sync";
+import { findClaimedByAddress, venueKey } from "@/lib/claimed-venues";
 
 const VENUE_TABLE = process.env.MYSQL_VENUE_TABLE ?? "tbl_venues_near_you_staging";
 
@@ -45,8 +46,9 @@ export async function GET(req: Request) {
       ]
     );
 
-    return NextResponse.json(
-      rows.map((r) => ({
+    const claimed = await findClaimedByAddress(address, city, state).catch(() => []);
+    const taken = new Set(claimed.map((c) => venueKey(c.name, c.city)));
+    const open = rows.map((r) => ({
         mysqlId:            r.id as number,
         name:               ((r.event_title ?? r.location_name ?? "") as string).trim(),
         address:            ((r.address ?? "") as string).trim(),
@@ -61,8 +63,9 @@ export async function GET(req: Request) {
         lng:                (r.longitude ?? r.lng ?? null) as number | null,
         website:            (r.event_url ?? null) as string | null,
         description:        (r.description ?? null) as string | null,
-      }))
-    );
+        claimed:            false as const,
+      })).filter((v) => !taken.has(venueKey(v.name, v.city)));
+    return NextResponse.json([...open, ...claimed]);
   } catch (err: any) {
     console.error("[match-address] Error:", err);
     // Fail silently — we don't want an address lookup error to block onboarding

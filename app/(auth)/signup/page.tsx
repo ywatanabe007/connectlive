@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, CheckCircle2, X, Building2, Music } from "lucide-react";
 import PasswordInput from "@/components/PasswordInput";
+import ClaimedVenueCard, { type ClaimedVenueLite } from "@/components/ClaimedVenueCard";
 
 type ClaimableVenue = {
   mysqlId: number;
@@ -23,7 +24,10 @@ type ClaimableVenue = {
   groupFriendly: boolean;
   lat: number | null;
   lng: number | null;
+  claimed?: false;
 };
+
+type SearchResult = ClaimableVenue | (ClaimedVenueLite & { claimed: true });
 
 type ClaimableArtist = { sourceArtistId: string; name: string; city: string | null; genre: string | null };
 
@@ -67,7 +71,7 @@ function SignupForm() {
   const [searchName, setSearchName] = useState("");
   const [searchCity, setSearchCity] = useState("");
   const [searching, setSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<ClaimableVenue[] | null>(null);
+  const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [selectedVenue, setSelectedVenue] = useState<ClaimableVenue | null>(null);
   const [searchError, setSearchError] = useState("");
 
@@ -91,6 +95,7 @@ function SignupForm() {
       if (!res.ok) throw new Error(data.error);
       setSearchResults(data);
       if (data.length === 0) setSearchError("No venues found. You can still sign up and set up your venue manually.");
+      else if (data.every((v: SearchResult) => v.claimed)) setSearchError("Every match already has an account. If one is yours, choose “I'm the owner”. Otherwise you can sign up and set up a new venue.");
     } catch {
       setSearchError("Search failed. Please try again.");
     }
@@ -158,8 +163,9 @@ function SignupForm() {
     // 3. Navigate — venue claim already happened server-side during signup.
     //    If venueClaimed is false, show error so we can diagnose and still go to onboarding.
     if (selectedVenue && !data.venueClaimed) {
-      setError(`Debug: claim failed for mysqlId=${selectedVenue.mysqlId}. claimError=${data.claimError ?? "none"}`);
-      setLoading(false);
+      // Account was created, but the listing couldn't be attached (e.g. it was claimed a moment ago).
+      console.error("[signup] venue claim failed", selectedVenue.mysqlId, data.claimError);
+      window.location.href = "/onboarding";
       return;
     }
     window.location.href = selectedVenue ? "/dashboard" : "/onboarding";
@@ -391,7 +397,7 @@ function SignupForm() {
                       onChange={(e) => setSearchName(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleSearch())}
                       placeholder="Venue name"
-                      className="flex-1 px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/40"
                       style={inputStyle}
                     />
                     <input
@@ -400,7 +406,7 @@ function SignupForm() {
                       onChange={(e) => setSearchCity(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleSearch())}
                       placeholder="City"
-                      className="w-28 px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/40"
+                      className="w-24 min-w-0 px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/40"
                       style={inputStyle}
                     />
                     <button
@@ -418,8 +424,10 @@ function SignupForm() {
                   )}
 
                   {searchResults && searchResults.length > 0 && (
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {searchResults.map((v) => (
+                    <div className="space-y-2">
+                      {searchResults.map((v) => v.claimed ? (
+                        <ClaimedVenueCard key={`c-${v.venueId}`} venue={v} defaultName={form.name} defaultEmail={form.email} />
+                      ) : (
                         <div
                           key={v.mysqlId}
                           className="flex items-center justify-between gap-3 p-3 rounded-lg border cursor-pointer hover:border-purple-400 transition-colors"
