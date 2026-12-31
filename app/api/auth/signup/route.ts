@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
-import { getPool, markVenueAsClaimed, convertOperatingHours, cleanScrapedDescription } from "@/lib/mysql-sync";
+import { getPool, markVenueAsClaimed, convertOperatingHours, cleanScrapedDescription, venueRowGuardSql } from "@/lib/mysql-sync";
 
 const VENUE_TABLE = process.env.MYSQL_VENUE_TABLE ?? "tbl_venues";
 
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
       try {
         const pool = getPool();
         const [rows] = await pool.execute<any[]>(
-          `SELECT * FROM \`${VENUE_TABLE}\` WHERE id = ? LIMIT 1`,
+          `SELECT * FROM \`${VENUE_TABLE}\` WHERE id = ? AND ${await venueRowGuardSql(VENUE_TABLE)} LIMIT 1`,
           [mysqlId]
         );
         const r = rows[0];

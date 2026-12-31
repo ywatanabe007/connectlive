@@ -341,6 +341,36 @@ export async function removeVenueFromMySQL(partnerPortalId: string): Promise<voi
 // Venue claim helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * SQL condition that keeps venue rows and drops event rows. The venues table also holds
+ * events (partner-portal events have source 'partner_event', and every event row has a
+ * start date), and those must never show up when someone searches for their venue.
+ */
+const hasStartDate = new Map<string, boolean>();
+
+/** Condition for a lookup by id: refuses event rows. */
+export async function venueRowGuardSql(table: string = VENUE_TABLE): Promise<string> {
+  if (!hasStartDate.has(table)) {
+    try {
+      const [rows] = await getPool().execute<mysql.RowDataPacket[]>(
+        "SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'start_date' LIMIT 1",
+        [table]
+      );
+      hasStartDate.set(table, rows.length > 0);
+    } catch {
+      return "(source IS NULL OR source != 'partner_event')";
+    }
+  }
+  return hasStartDate.get(table)
+    ? "(source IS NULL OR source != 'partner_event') AND start_date IS NULL"
+    : "(source IS NULL OR source != 'partner_event')";
+}
+
+/** Condition for venue search: unclaimed venue rows only, no events. */
+export async function venueSearchSql(table: string = VENUE_TABLE): Promise<string> {
+  return `(source IS NULL OR source != 'partner_portal') AND ${await venueRowGuardSql(table)}`;
+}
+
 export type ClaimableVenue = {
   mysqlId: number;
   sourceEventId: string | null;
@@ -369,7 +399,7 @@ export async function searchClaimableVenues(
 ): Promise<ClaimableVenue[]> {
   const pool = getPool();
 
-  let sql = `SELECT * FROM \`${VENUE_TABLE}\` WHERE (source IS NULL OR source != 'partner_portal') AND (event_title LIKE ? OR location_name LIKE ?)`;
+  let sql = `SELECT * FROM \`${VENUE_TABLE}\` WHERE ${await venueSearchSql()} AND (event_title LIKE ? OR location_name LIKE ?)`;
   const params: string[] = [`%${name}%`, `%${name}%`];
 
   if (city?.trim()) {
@@ -377,11 +407,11 @@ export async function searchClaimableVenues(
     params.push(`%${city.trim()}%`);
   }
 
-  sql += ` LIMIT 10`;
+  sql += ` LIMIT 25`;
 
   const [rows] = await pool.execute<mysql.RowDataPacket[]>(sql, params);
 
-  return rows.map((r) => ({
+  const mapped = rows.map((r) => ({
     mysqlId: r.id as number,
     sourceEventId: (r.source_event_id ?? null) as string | null,
     name: ((r.event_title ?? r.location_name ?? r.name ?? "") as string),
@@ -399,6 +429,15 @@ export async function searchClaimableVenues(
     lat: ((r.latitude ?? r.lat ?? null) as number | null),
     lng: ((r.longitude ?? r.lng ?? r.lon ?? null) as number | null),
   }));
+
+  // The same venue can appear more than once; show it once.
+  const seen = new Set<string>();
+  return mapped.filter((v) => {
+    const k = `${v.name.trim().toLowerCase()}|${v.address.trim().toLowerCase()}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, 10);
 }
 
 /**

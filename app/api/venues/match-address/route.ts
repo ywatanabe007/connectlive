@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getPool } from "@/lib/mysql-sync";
+import { getPool, venueSearchSql } from "@/lib/mysql-sync";
 
 const VENUE_TABLE = process.env.MYSQL_VENUE_TABLE ?? "tbl_venues_near_you_staging";
 
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
               image_url, business_type, experience_category, group_friendly,
               latitude, longitude, event_url, description, incentives_json
        FROM \`${VENUE_TABLE}\`
-       WHERE (source IS NULL OR source != 'partner_portal')
+       WHERE ${await venueSearchSql(VENUE_TABLE)}
          AND city LIKE ?
          AND state = ?
          AND (address LIKE ? OR address LIKE ?)
