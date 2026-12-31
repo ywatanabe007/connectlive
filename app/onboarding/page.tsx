@@ -265,7 +265,7 @@ export default function OnboardingPage() {
           <>
             {claimError && <p className="text-xs text-red-600 mb-2">{claimError}</p>}
             <VenueNameClaim onClaim={handleClaimVenue} claiming={claiming}
-              defaultName={session.data?.user?.name ?? ""} defaultEmail={session.data?.user?.email ?? ""} />
+              defaultName={session?.data?.user?.name ?? ""} defaultEmail={session?.data?.user?.email ?? ""} />
           </>
         )}
 
@@ -434,7 +434,7 @@ export default function OnboardingPage() {
                     <div className="space-y-2">
                       {matchedVenues.map((v) => v.claimed ? (
                         <ClaimedVenueCard key={`c-${v.venueId}`} venue={v}
-                          defaultName={session.data?.user?.name ?? ""} defaultEmail={session.data?.user?.email ?? ""} />
+                          defaultName={session?.data?.user?.name ?? ""} defaultEmail={session?.data?.user?.email ?? ""} />
                       ) : (
                         <div
                           key={v.mysqlId}
