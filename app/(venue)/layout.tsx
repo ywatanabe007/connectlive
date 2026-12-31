@@ -1,10 +1,11 @@
 import { auth, signOut } from "@/auth";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
 import { SidebarNav } from "@/components/SidebarNav";
 import { LogOut } from "lucide-react";
 import { AccountStatusBanner, getAccountStatus } from "@/components/AccountStatusBanner";
 import { ManagingBanner } from "@/components/ManageAs";
+import VenueSwitcher from "@/components/VenueSwitcher";
+import { activeVenueIdFor, venuesOf } from "@/lib/active-venue";
 
 async function SignOutForm() {
   async function handleSignOut() {
@@ -35,7 +36,8 @@ export default async function VenueLayout({ children }: { children: React.ReactN
   const status = await getAccountStatus(session.user!.id!);
   // An admin using "Manage as" sees a banner with a way back to the admin view.
   const managedBy = (session.user as { managedBy?: string | null }).managedBy ?? null;
-  const managedName = managedBy ? (await db.venue.findUnique({ where: { ownerId: session.user!.id! }, select: { name: true } }))?.name ?? null : null;
+  const [venues, activeId] = await Promise.all([venuesOf(session.user!.id!), activeVenueIdFor(session.user!.id!)]);
+  const managedName = managedBy ? venues.find((v) => v.id === activeId)?.name ?? null : null;
 
   return (
     <div className="flex min-h-screen" style={{ background: "var(--bg)" }}>
@@ -56,6 +58,9 @@ export default async function VenueLayout({ children }: { children: React.ReactN
             </div>
           </div>
         </div>
+
+        {/* Which venue the portal is showing; switch or add another */}
+        <VenueSwitcher venues={venues} activeId={activeId} />
 
         {/* Nav — client component for active-state */}
         <SidebarNav />

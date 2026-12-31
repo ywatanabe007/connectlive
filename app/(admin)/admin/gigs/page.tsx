@@ -60,7 +60,7 @@ export default async function AdminGigsPage() {
                   <td className={`p-3 text-xs ${cls}`} style={cls ? undefined : { color: "var(--muted)" }}>{status}</td>
                   <td className="p-3">
                     <div className="flex items-center gap-2 justify-end">
-                      <ManageAsButton userId={p.venue.ownerId} label="Manage" />
+                      <ManageAsButton userId={p.venue.ownerId} venueId={p.venueId} label="Manage" />
                       <AdminRemoveButton url={`/api/admin/gig-posts/${p.id}`} what={`the gig "${p.title}"`} warning="Its applications are deleted too. " />
                     </div>
                   </td>

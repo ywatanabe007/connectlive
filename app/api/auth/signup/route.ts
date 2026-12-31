@@ -205,7 +205,7 @@ export async function POST(req: Request) {
           }
 
           // Upgrade role and mark MySQL row as claimed
-          await db.user.update({ where: { id: user.id }, data: { role: "VENUE_OWNER" } });
+          await db.user.update({ where: { id: user.id }, data: { role: "VENUE_OWNER", activeVenueId: venue.id } });
           await markVenueAsClaimed(mysqlId, venue.id);
 
           return NextResponse.json(

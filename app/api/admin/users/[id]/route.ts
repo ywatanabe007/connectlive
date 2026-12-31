@@ -39,13 +39,13 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
 
   const user = await db.user.findUnique({
     where: { id },
-    include: { venue: { include: { incentives: true, events: true } }, artist: true },
+    include: { venues: { include: { incentives: true, events: true } }, artist: true },
   });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Delete venue children first to satisfy foreign key constraints
-  if (user.venue) {
-    const venueId = user.venue.id;
+  for (const venue of user.venues) {
+    const venueId = venue.id;
 
     // Reset the MySQL source row so the venue reappears in search for future claims
     try {
@@ -58,12 +58,12 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
       console.error("[admin/users DELETE] Failed to reset MySQL venue row:", err);
     }
     // Redemptions reference incentives, so clear them first
-    const incentiveIds = user.venue.incentives.map((i) => i.id);
+    const incentiveIds = venue.incentives.map((i) => i.id);
     if (incentiveIds.length > 0) {
       await db.redemption.deleteMany({ where: { incentiveId: { in: incentiveIds } } });
     }
     // Take the venue's events out of the app's database too
-    for (const e of user.venue.events) {
+    for (const e of venue.events) {
       await removeEventFromMySQL(e.id).catch((err) => console.error("[admin/users DELETE] event removal failed:", err));
     }
     await db.gigPost.deleteMany({ where: { venueId } });

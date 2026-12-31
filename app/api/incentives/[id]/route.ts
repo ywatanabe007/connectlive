@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { syncVenueToMySQL } from "@/lib/mysql-sync";
+import { activeVenueKey } from "@/lib/active-venue";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -9,7 +10,7 @@ async function getOwnedIncentive(incentiveId: string) {
   const session = await auth();
   if (!session?.user?.id) return { error: "Unauthorized", status: 401, incentive: null, venue: null };
 
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (!venue) return { error: "No venue found", status: 404, incentive: null, venue: null };
 
   const incentive = await db.incentive.findFirst({

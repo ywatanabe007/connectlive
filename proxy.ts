@@ -34,6 +34,8 @@ export default auth((req) => {
 
   if (pathname === "/onboarding") {
     // Onboarding is only for new venue accounts that haven't set up a venue yet.
+    // Venue owners may come back to add another venue (/onboarding?add=1).
+    if (role === "VENUE_OWNER" && req.nextUrl.searchParams.get("add") === "1") return NextResponse.next();
     if (role === "VENUE_OWNER" || role === "MUSICIAN" || role === "ADMIN") {
       return NextResponse.redirect(new URL(homeFor(user), req.url));
     }

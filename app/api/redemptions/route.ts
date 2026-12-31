@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { activeVenueKey } from "@/lib/active-venue";
 
 /**
  * GET /api/redemptions
@@ -18,7 +19,7 @@ export async function GET() {
   }
 
   const venue = await db.venue.findUnique({
-    where: { ownerId: session.user.id },
+    where: { id: await activeVenueKey(session.user.id) },
     include: {
       incentives: {
         include: { redemptions: true },

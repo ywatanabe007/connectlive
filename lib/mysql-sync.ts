@@ -415,7 +415,7 @@ export async function searchClaimableVenues(
     mysqlId: r.id as number,
     sourceEventId: (r.source_event_id ?? null) as string | null,
     name: ((r.event_title ?? r.location_name ?? r.name ?? "") as string),
-    address: ((r.address ?? r.street_address ?? "") as string),
+    address: ((r.address ?? r.street_address ?? r.location_address ?? r.formatted_address ?? r.full_address ?? "") as string),
     city: ((r.city ?? "") as string),
     state: ((r.state ?? "") as string),
     zip: ((r.zip_code ?? r.zip ?? r.postal_code ?? "") as string),
@@ -433,7 +433,9 @@ export async function searchClaimableVenues(
   // The same venue can appear more than once; show it once.
   const seen = new Set<string>();
   return mapped.filter((v) => {
-    const k = `${v.name.trim().toLowerCase()}|${v.address.trim().toLowerCase()}`;
+    // Without an address, fall back to coordinates so separate locations aren't merged.
+    const where = v.address.trim().toLowerCase() || `${v.lat ?? ""},${v.lng ?? ""}|${v.mysqlId}`;
+    const k = `${v.name.trim().toLowerCase()}|${where}`;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;

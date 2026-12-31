@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { syncVenueToMySQL } from "@/lib/mysql-sync";
+import { activeVenueKey } from "@/lib/active-venue";
 
 async function getVenueForSession() {
   const session = await auth();
   if (!session?.user?.id) return { session: null, venue: null };
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   return { session, venue };
 }
 

@@ -8,7 +8,7 @@ export default async function AdminUsersPage() {
   const users = await db.user.findMany({
     orderBy: { createdAt: "desc" },
     include: {
-      venue: { select: { id: true, name: true } },
+      venues: { select: { id: true, name: true } },
     },
   });
 
@@ -47,7 +47,7 @@ export default async function AdminUsersPage() {
                   }`}>{u.role}</span>
                 </td>
                 <td className="px-6 py-3 text-sm" style={{ color: "var(--muted)" }}>
-                  {u.venue ? u.venue.name : "—"}
+                  {u.venues.length ? u.venues.map((v) => v.name).join(", ") : "—"}
                 </td>
                 <td className="px-6 py-3 text-xs" style={{ color: "var(--muted)" }}>
                   {new Date(u.createdAt).toLocaleDateString()}

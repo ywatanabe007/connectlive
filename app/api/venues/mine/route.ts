@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { geocodeAddress } from "@/lib/geo";
 import { syncVenueToMySQL } from "@/lib/mysql-sync";
 import { updateVenueSettings } from "@/lib/venue-settings";
+import { activeVenueKey } from "@/lib/active-venue";
 
 export async function GET() {
   const session = await auth();
@@ -11,7 +12,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (!venue) {
     return NextResponse.json({ error: "Venue not found" }, { status: 404 });
   }
@@ -25,9 +26,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const existing = await db.venue.findUnique({ where: { ownerId: session.user.id } });
-  if (existing) {
-    return NextResponse.json({ error: "Venue already exists for this account." }, { status: 409 });
+  // One login can hold several venues, but not a performer profile and a venue.
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
+  if (me?.role === "MUSICIAN") {
+    return NextResponse.json({ error: "Performer accounts can't add a venue. Sign up for a separate venue account." }, { status: 409 });
   }
 
   try {
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
 
     await db.user.update({
       where: { id: session.user.id },
-      data: { role: "VENUE_OWNER" },
+      data: { role: "VENUE_OWNER", activeVenueId: venue.id },
     });
 
     // Sync to mobile app MySQL. Awaited so Vercel doesn't stop the function before
@@ -91,7 +93,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (!venue) {
     return NextResponse.json({ error: "Venue not found" }, { status: 404 });
   }

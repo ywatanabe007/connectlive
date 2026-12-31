@@ -27,10 +27,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "mysqlId is required." }, { status: 400 });
   }
 
-  // Prevent claiming a second venue
-  const existing = await db.venue.findUnique({ where: { ownerId: session.user.id } });
-  if (existing) {
-    return NextResponse.json({ error: "You already have a venue." }, { status: 409 });
+  // One login can hold several venues, but not a performer profile and a venue.
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
+  if (me?.role === "MUSICIAN") {
+    return NextResponse.json({ error: "Performer accounts can't add a venue. Sign up for a separate venue account." }, { status: 409 });
   }
 
   try {
@@ -146,7 +146,7 @@ export async function POST(req: Request) {
     }
 
     // Upgrade user role and mark the MySQL row as claimed
-    await db.user.update({ where: { id: session.user.id }, data: { role: "VENUE_OWNER" } });
+    await db.user.update({ where: { id: session.user.id }, data: { role: "VENUE_OWNER", activeVenueId: venue.id } });
     await markVenueAsClaimed(mysqlId, venue.id);
 
     return NextResponse.json({ success: true, venueId: venue.id }, { status: 201 });

@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { fullAddress } from "@/lib/address";
+import VenueNameClaim from "@/components/VenueNameClaim";
 import ClaimedVenueCard, { type ClaimedVenueLite } from "@/components/ClaimedVenueCard";
 import { Building2, FileText, CheckCircle2, MapPin, Clock, Sparkles, X } from "lucide-react";
 import {
@@ -62,6 +64,10 @@ export default function OnboardingPage() {
   const router = useRouter();
   const session = useSession();
   const update = session?.update;
+
+  // ?add=1: an existing venue owner adding another venue
+  const [addMode, setAddMode] = useState(false);
+  useEffect(() => { setAddMode(new URLSearchParams(window.location.search).get("add") === "1"); }, []);
 
   // steps 1-3 = manual setup flow
   const [step, setStep] = useState(1);
@@ -213,10 +219,13 @@ export default function OnboardingPage() {
             <img src="/logo.png" alt="ConnectLive" className="w-10 h-10 object-contain" />
             <span className="text-xl font-bold" style={{ color: "var(--fg)" }}>ConnectLive</span>
           </div>
-          <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>Set up your venue</h1>
+          <h1 className="text-2xl font-bold" style={{ color: "var(--fg)" }}>{addMode ? "Add another venue" : "Set up your venue"}</h1>
           <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
-            Just a few details to get you live on the app
+            {addMode ? "It's added to your account. Switch between venues from the sidebar." : "Just a few details to get you live on the app"}
           </p>
+          {addMode && (
+            <a href="/dashboard" className="inline-block mt-2 text-xs font-medium text-purple-600 hover:underline">← Back to dashboard</a>
+          )}
         </div>
 
         {/* Step indicator */}
@@ -251,6 +260,14 @@ export default function OnboardingPage() {
             );
           })}
         </div>
+
+        {step === 1 && (
+          <>
+            {claimError && <p className="text-xs text-red-600 mb-2">{claimError}</p>}
+            <VenueNameClaim onClaim={handleClaimVenue} claiming={claiming}
+              defaultName={session.data?.user?.name ?? ""} defaultEmail={session.data?.user?.email ?? ""} />
+          </>
+        )}
 
         {/* Card */}
         <div
@@ -438,7 +455,7 @@ export default function OnboardingPage() {
                                 {v.name}
                               </p>
                               <p className="text-xs truncate" style={{ color: "var(--muted)" }}>
-                                {v.address}, {v.city}, {v.state} {v.zip}
+                                {fullAddress(v)}
                               </p>
                             </div>
                           </div>

@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { activeVenueKey } from "@/lib/active-venue";
 
 /** The signed-in musician's artist profile, or an error response to return. */
 export async function requireArtist() {
@@ -21,7 +22,7 @@ export async function requireVenue() {
   if (!session?.user?.id) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) } as const;
   }
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (!venue) {
     return { error: NextResponse.json({ error: "No venue on this account." }, { status: 404 }) } as const;
   }

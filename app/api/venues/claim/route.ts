@@ -11,9 +11,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const existing = await db.venue.findUnique({ where: { ownerId: session.user.id } });
-  if (existing) {
-    return NextResponse.json({ error: "Venue already exists for this account." }, { status: 409 });
+  // One login can hold several venues, but not a performer profile and a venue.
+  const me = await db.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
+  if (me?.role === "MUSICIAN") {
+    return NextResponse.json({ error: "Performer accounts can't add a venue. Sign up for a separate venue account." }, { status: 409 });
   }
 
   try {
@@ -159,7 +160,7 @@ export async function POST(req: Request) {
     // Upgrade user role to VENUE_OWNER
     await db.user.update({
       where: { id: session.user.id },
-      data: { role: "VENUE_OWNER" },
+      data: { role: "VENUE_OWNER", activeVenueId: venue.id },
     });
 
     // Mark the MySQL row as claimed

@@ -112,7 +112,7 @@ function PortalIncentivesTab() {
                 </td>
                 <td className="pl-2 pr-6 py-3">
                   <div className="flex items-center gap-2 justify-end">
-                    <ManageAsButton userId={inc.venue.ownerId} label="Manage" />
+                    <ManageAsButton userId={inc.venue.ownerId} venueId={inc.venue.id} label="Manage" />
                     <AdminRemoveButton url={`/api/admin/incentives/${inc.id}`} what={`the incentive "${inc.title}"`} />
                   </div>
                 </td>

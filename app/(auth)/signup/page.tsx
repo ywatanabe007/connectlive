@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, CheckCircle2, X, Building2, Music } from "lucide-react";
 import PasswordInput from "@/components/PasswordInput";
+import { fullAddress, mapsUrl } from "@/lib/address";
 import ClaimedVenueCard, { type ClaimedVenueLite } from "@/components/ClaimedVenueCard";
 
 type ClaimableVenue = {
@@ -377,7 +378,7 @@ function SignupForm() {
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-emerald-800 truncate">{selectedVenue.name}</p>
-                      <p className="text-xs text-emerald-600 truncate">{selectedVenue.city}, {selectedVenue.state}</p>
+                      <p className="text-xs text-emerald-600">{fullAddress(selectedVenue)}</p>
                     </div>
                   </div>
                   <button
@@ -440,7 +441,14 @@ function SignupForm() {
                             )}
                             <div className="min-w-0">
                               <p className="text-sm font-medium truncate" style={{ color: "var(--fg)" }}>{v.name}</p>
-                              <p className="text-xs truncate" style={{ color: "var(--muted)" }}>{v.city}, {v.state}</p>
+                              <p className="text-xs" style={{ color: "var(--muted)" }}>
+                                {v.address?.trim() ? fullAddress(v) : `${fullAddress(v)} · street address not listed`}
+                                {(v.address?.trim() || (v.lat != null && v.lng != null)) && (
+                                  <a href={mapsUrl(v.name, v.address?.trim() ? fullAddress(v) : "", v.lat, v.lng)} target="_blank" rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="ml-2 font-medium text-purple-600 hover:underline whitespace-nowrap">Map</a>
+                                )}
+                              </p>
                             </div>
                           </div>
                           <button

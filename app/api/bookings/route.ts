@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { clean, toInt, visibleArtistWhere } from "@/lib/artist";
 import { addHistory, describe, notify } from "@/lib/bookings";
+import { activeVenueKey } from "@/lib/active-venue";
 
 /** Bookings for whichever side the signed-in user is on (venue or musician). */
 export async function GET() {
@@ -10,7 +11,7 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const [venue, artist] = await Promise.all([
-    db.venue.findUnique({ where: { ownerId: session.user.id }, select: { id: true } }),
+    db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) }, select: { id: true } }),
     db.artist.findUnique({ where: { ownerId: session.user.id }, select: { id: true } }),
   ]);
   if (!venue && !artist) return NextResponse.json([]);
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
   const me = await db.user.findUnique({ where: { id: session.user.id }, select: { suspended: true } });
   if (me?.suspended) return NextResponse.json({ error: "Your account is suspended." }, { status: 403 });
 
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (!venue) return NextResponse.json({ error: "Only venues can send booking requests." }, { status: 403 });
 
   const b = await req.json();

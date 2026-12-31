@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Lock, CheckCircle2 } from "lucide-react";
+import { fullAddress } from "@/lib/address";
 
 export type ClaimedVenueLite = {
   venueId: string;
@@ -45,7 +46,7 @@ export default function ClaimedVenueCard({ venue, defaultName = "", defaultEmail
     setSending(false);
   }
 
-  const where = [venue.address, venue.city].filter(Boolean).join(", ") + (venue.state ? `, ${venue.state}` : "");
+  const where = fullAddress(venue);
 
   return (
     <div className="p-3 rounded-lg border" style={{ borderColor: "var(--border)", background: "var(--card)" }}>
@@ -64,7 +65,7 @@ export default function ClaimedVenueCard({ venue, defaultName = "", defaultEmail
               <p className="text-sm font-medium truncate" style={{ color: "var(--fg)" }}>{venue.name}</p>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 whitespace-nowrap">Already claimed</span>
             </div>
-            <p className="text-xs truncate" style={{ color: "var(--muted)" }}>{where}</p>
+            <p className="text-xs" style={{ color: "var(--muted)" }}>{where}</p>
           </div>
         </div>
         {!open && !sent && (

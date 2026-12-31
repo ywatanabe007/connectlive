@@ -196,7 +196,7 @@ export function AdminVenueActions({ venue }: { venue: Venue }) {
       <div className="flex items-center gap-2">
         {msg && <span className="text-xs text-purple-600 font-medium">{msg}</span>}
         {/* Open the owner's own portal: events, incentives, gigs, bookings */}
-        <ManageAsButton userId={venue.ownerId} label="Manage as owner"
+        <ManageAsButton userId={venue.ownerId} venueId={venue.id} label="Manage as owner"
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium border border-purple-300 text-purple-700 hover:bg-purple-50 disabled:opacity-50" />
         {/* Full venue settings, the same form the owner uses (hours, photo, category…) */}
         <Link href={`/admin/venues/${venue.id}/edit`}

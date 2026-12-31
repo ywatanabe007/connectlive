@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { fullAddress } from "@/lib/address";
 import { Plus, ChevronRight, ChevronDown, AlertCircle, Zap, Calendar, Music, Megaphone, Search, Ticket } from "lucide-react";
 import { fmtTime } from "@/components/ui";
 
 /** Everything the dashboard shows, already worked out by the page. */
 export type DashboardData = {
-  venue: { name: string; city: string; state: string };
+  venue: { name: string; address?: string; city: string; state: string; zip?: string };
   attention: { key: string; href: string; text: string; strong: string }[];
   stats: StatTile[];
   comingUp: ComingUpItem[];
@@ -40,7 +41,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold" style={fg}>{venue.name}</h1>
-          <p className="mt-0.5 text-sm" style={muted}>{[venue.city, venue.state].filter(Boolean).join(", ")}</p>
+          <p className="mt-0.5 text-sm" style={muted}>{fullAddress(venue)}</p>
         </div>
         <NewMenu />
       </div>

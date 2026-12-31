@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { DashboardView, type ComingUpItem, type DashboardData, type StatTile } from "@/components/dashboard/DashboardView";
+import { activeVenueKey } from "@/lib/active-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export default async function DashboardPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
 
   if (!venue) {
     // Self-heal accounts left as VENUE_OWNER without a venue (e.g. venue deleted
@@ -128,7 +129,7 @@ export default async function DashboardPage() {
   const scheduled = incentives.filter((i) => i.startAt > now);
 
   const data: DashboardData = {
-    venue: { name: venue.name, city: venue.city, state: venue.state },
+    venue: { name: venue.name, address: venue.address, city: venue.city, state: venue.state, zip: venue.zip },
     attention,
     stats,
     comingUp: items.slice(0, MAX),

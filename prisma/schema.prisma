@@ -48,14 +48,17 @@ model User {
   // Cancelling a confirmed booking adds a strike: 1 = warning, 2 = suspended.
   cancellationStrikes Int       @default(0)
   suspended           Boolean   @default(false)
-  venue               Venue?
+  // One login can own several venues. activeVenueId is the one they used last;
+  // the portal shows that venue until they switch.
+  venues              Venue[]
+  activeVenueId       String?
   artist              Artist?
   createdAt           DateTime  @default(now())
 }
 
 model Venue {
   id                 String      @id @default(cuid())
-  ownerId            String      @unique
+  ownerId            String
   owner              User        @relation(fields: [ownerId], references: [id])
   name               String
   address            String
@@ -81,6 +84,8 @@ model Venue {
   gigs               Gig[]
   gigPosts           GigPost[]
   createdAt          DateTime    @default(now())
+
+  @@index([ownerId])
 }
 
 model Incentive {

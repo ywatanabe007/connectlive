@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { clean, toInt } from "@/lib/artist";
 import { MUSIC_GENRES } from "@/lib/constants";
 import { notifyMusiciansOfGig } from "@/lib/gigs";
+import { activeVenueKey } from "@/lib/active-venue";
 
 const todayUTC = () => new Date(new Date().toISOString().slice(0, 10));
 
@@ -15,7 +16,7 @@ export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (venue) {
     const posts = await db.gigPost.findMany({
       where: { venueId: venue.id },
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const me = await db.user.findUnique({ where: { id: session.user.id }, select: { suspended: true } });
   if (me?.suspended) return NextResponse.json({ error: "Your account is suspended." }, { status: 403 });
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) } });
   if (!venue) return NextResponse.json({ error: "Only venues can post gigs." }, { status: 403 });
 
   const b = await req.json();

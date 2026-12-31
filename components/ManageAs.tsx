@@ -4,11 +4,11 @@ import { useState } from "react";
 import { UserCog, LogOut } from "lucide-react";
 
 /** Admin button: open a venue's or performer's portal to work on their behalf. */
-export function ManageAsButton({ userId, label = "Manage", className }: { userId: string; label?: string; className?: string }) {
+export function ManageAsButton({ userId, venueId, label = "Manage", className }: { userId: string; venueId?: string; label?: string; className?: string }) {
   const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
-    const res = await fetch("/api/admin/manage-as", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId }) });
+    const res = await fetch("/api/admin/manage-as", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId, venueId }) });
     const d = await res.json().catch(() => ({}));
     if (res.ok && d.redirect) window.location.href = d.redirect;
     else { alert(d.error || "Couldn't open that account."); setBusy(false); }

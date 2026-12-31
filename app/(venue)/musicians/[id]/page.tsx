@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, MapPin, Users, Clock, Car, ExternalLink, CalendarDays, Music, CheckCircle2 } from "lucide-react";
 import { Card, fmtDate, fmtTime, fmtFee } from "@/components/ui";
 import { SamplePlayer } from "@/components/SamplePlayer";
+import { activeVenueKey } from "@/lib/active-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function PerformerProfilePage({
   const { from } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  const venue = await db.venue.findUnique({ where: { ownerId: session.user.id }, select: { id: true } });
+  const venue = await db.venue.findUnique({ where: { id: await activeVenueKey(session.user.id) }, select: { id: true } });
   if (!venue) redirect("/onboarding");
 
   const today = new Date(new Date().toISOString().slice(0, 10));
